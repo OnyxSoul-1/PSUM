@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — PS4 Update Manager</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">PS4 Update Manager<br><small>find · verify · deliver</small></div>
+  </div>
+  <div class="topbar-right">
+    <div class="pill" id="psnPill" title="Newest firmware on Sony's servers">psn: <b>—</b></div>
+    <div class="pill" id="jbPill" title="Highest publicly jailbreakable firmware">jailbreak ≤ <b>—</b></div>
+    <div class="pill good" id="lanPill" title="Use this address in the PS4 browser">host: <b>—</b></div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="find">1 · Find firmware</button>
+  <button class="tab" data-tab="get">2 · Download PUP</button>
+  <button class="tab" data-tab="deliver">3 · Deliver to PS4</button>
+  <button class="tab" data-tab="host">4 · Jailbreak host</button>
+  <button class="tab" data-tab="learn">Know-how</button>
+</nav>
+
+<main>
+  <!-- ══════════ FIND ══════════ -->
+  <section id="tab-find" class="tabpane active">
+    <div class="grid2">
+      <div class="card">
+        <h2>Your console</h2>
+        <p class="muted">Pick the firmware you are on (Settings → System → System Information) and PSUM tells you if it can be jailbroken and what you should update to — or stay on.</p>
+        <div class="row">
+          <input id="curVer" list="verList" placeholder="e.g. 11.00" autocomplete="off">
+          <datalist id="verList"></datalist>
+          <button class="btn" id="checkCur">Check</button>
+        </div>
+        <div id="curResult" class="result hidden"></div>
+      </div>
+      <div class="card advice">
+        <h2>The one rule</h2>
+        <p><b>Never update past the highest jailbreakable firmware.</b> A PS4 cannot be downgraded. Sony only serves the newest PUP, and the newest PUP is usually the one that kills homebrew.</p>
+        <p class="muted" id="adviceLine">Loading current state…</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Firmware list</h2>
+        <div class="row tight">
+          <input id="search" placeholder="filter 12.5, 14, slopkit…">
+          <label class="check"><input type="checkbox" id="onlyJb"> jailbreakable only</label>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table id="fwTable">
+          <thead>
+            <tr><th>Version</th><th>Status</th><th>Jailbreak</th><th>Chain</th><th>PUP MD5</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted tiny" id="fwFoot">—</p>
+    </div>
+  </section>
+
+  <!-- ══════════ GET ══════════ -->
+  <section id="tab-get" class="tabpane">
+    <div class="card">
+      <h2>Download a PUP</h2>
+      <p class="muted">PSUM downloads the console update file (<code>PS4UPDATE.PUP</code>) into <code>./downloads</code>, resumes broken downloads, and checks the MD5 against the archive before telling you it's safe.</p>
+      <div class="grid3">
+        <label>Firmware <input id="dlVer" list="verList" placeholder="11.00"></label>
+        <label>Type
+          <select id="dlKind">
+            <option value="sys">SYS — update (keeps games &amp; saves)</option>
+            <option value="rec">REC — full recovery / reinstall</option>
+          </select>
+        </label>
+        <label>MD5 <span class="muted tiny">(auto if known)</span> <input id="dlMd5" placeholder="optional"></label>
+      </div>
+      <label class="full">Source link <span class="muted tiny">— a MEGA file/folder link or a direct http(s) URL</span>
+        <input id="dlSource" placeholder="https://mega.nz/file/…  or  https://example.com/PS4UPDATE.PUP">
+      </label>
+      <div class="row">
+        <button class="btn primary" id="dlStart">Start download</button>
+        <button class="btn ghost" id="dlWhere">Where do I get the link?</button>
+        <button class="btn ghost" id="dlRefresh">Refresh</button>
+      </div>
+      <div id="dlWhereOut" class="result hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Jobs</h2>
+        <span class="muted tiny" id="jobsHint">—</span>
+      </div>
+      <div id="jobs"></div>
+    </div>
+
+    <div class="card">
+      <h2>Files in ./downloads</h2>
+      <div id="files"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ DELIVER ══════════ -->
+  <section id="tab-deliver" class="tabpane">
+    <div class="card">
+      <h2>Send to a jailbroken PS4 (FTP)</h2>
+      <p class="muted">GoldHEN runs an FTP server on port <b>2121</b>. PSUM uploads the PUP straight to the console over your LAN — no USB stick.</p>
+      <div class="grid4">
+        <label>PS4 IP <input id="ftpHost" placeholder="192.168.1.50"></label>
+        <label>Port <input id="ftpPort" value="2121"></label>
+        <label>User <input id="ftpUser" placeholder="anonymous"></label>
+        <label>Password <input id="ftpPass" type="password" placeholder="(blank)"></label>
+      </div>
+      <div class="row">
+        <button class="btn" id="ftpScan">Scan my network</button>
+        <button class="btn" id="ftpProbe">Test connection</button>
+      </div>
+      <div id="scanOut" class="result hidden"></div>
+      <div id="probeOut" class="result hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Upload</h2>
+      <div class="grid3">
+        <label>File <select id="upFile"></select></label>
+        <label>Remote folder <input id="upDir" value="/"></label>
+        <label>Save as <input id="upName" placeholder="PS4UPDATE.PUP"></label>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="upGo">Upload to PS4</button>
+      </div>
+      <div class="progress"><div class="bar" id="upBar"></div></div>
+      <div id="upOut" class="result hidden"></div>
+    </div>
+
+    <div class="card danger">
+      <h2>After the upload — read this once</h2>
+      <ol class="steps">
+        <li>Be <b>100% sure</b> the PUP is the version you want. PSUM checked the MD5, but the console will only install <b>the same or a newer</b> version, never an older one.</li>
+        <li>A system update is <b>not</b> a homebrew package. You cannot install a firmware PUP from GoldHEN's Package Installer — that is for <code>.pkg</code> games/apps. Firmware goes through the console's own System Software Update.</li>
+        <li>The sanctioned path remains <b>USB</b>: <code>PS4/UPDATE/PS4UPDATE.PUP</code> on a FAT32/exFAT stick, then <b>Settings → System Software Update</b>, or Safe Mode → Update System Software. That is the only path Sony's installer is guaranteed to accept.</li>
+        <li>If you're on the firmware you want already: <b>stop here.</b> There is nothing to gain and a brick risk to lose.</li>
+        <li>Once it's updated: turn on Update Blocker in GoldHEN, uncheck Automatic Downloads, and keep the console offline unless you need PSN.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ══════════ HOST ══════════ -->
+  <section id="tab-host" class="tabpane">
+    <div class="card">
+      <h2>Jailbreak host</h2>
+      <p class="muted">A local copy of <b>WebKitty</b> (AGPL-3.0) is served by PSUM, so your PS4 can load the exploit with no internet connection and no third-party host in the middle.</p>
+      <div class="bigurl" id="hostUrl">/host/</div>
+      <div class="row">
+        <button class="btn primary" id="copyHost">Copy link</button>
+        <a class="btn ghost" id="openHost" target="_blank" rel="noopener">Open on this PC</a>
+      </div>
+      <ul class="plain">
+        <li>On the PS4: open the <b>PS4 browser</b>, go to the URL above.</li>
+        <li>Pick <b>GoldHEN</b> (or nexHEN) and Start. It can take a few tries — that's normal.</li>
+        <li>This is a <b>tethered</b> jailbreak: after a full power-off you run it again.</li>
+        <li>Chains in this build: 4.50–5.07, 6.00–6.72, 7.00–14.02. GoldHEN 2.4b18.14 covers up to 14.02.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Served PUPs</h2>
+      <p class="muted">Anything in <code>./downloads</code> is also reachable from the PS4 itself, if you'd rather pull the file over http than FTP.</p>
+      <div id="hostFiles"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ LEARN ══════════ -->
+  <section id="tab-learn" class="tabpane">
+    <div class="grid2">
+      <div class="card">
+        <h2>What PSUM will not do</h2>
+        <ul class="plain">
+          <li><b>Downgrade a PS4.</b> Nobody can. If the console is above your target firmware, it stays there.</li>
+          <li><b>Flash a modified PUP.</b> Sony's updater only takes a genuine image signed for the console. Every "custom firmware PUP" you see is a brick in a trenchcoat.</li>
+          <li><b>Install a PUP like a package.</b> Firmware is not <code>.pkg</code>. The console's own updater is the installer.</li>
+          <li><b>Run without a jailbreak.</b> FTP delivery needs GoldHEN (or ps4-ftp) already running on the console.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Sane order of operations</h2>
+        <ol class="steps">
+          <li>Write down your firmware. Disconnect from the internet. Turn off Automatic Downloads.</li>
+          <li>Jailbreak with the host tab (GoldHEN).</li>
+          <li>Run <b>Update Blocker</b> from GoldHEN so a surprise PUP download can't appear.</li>
+          <li>Only download/install a new firmware <b>if</b> the release you want is newer, wanted, and has an exploit.</li>
+          <li>Copy PUP → USB → <code>PS4/UPDATE/PS4UPDATE.PUP</code> → Settings → System Software Update.</li>
+          <li>After reboot, re-run the exploit and re-enable the block.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Glossary, fast</h2>
+      <div class="kv">
+        <div><b>PUP</b><span>the system software image. SYS = normal update, REC = recovery/reinstall (bigger, also wipes when used with Initialize).</span></div>
+        <div><b>GoldHEN</b><span>homebrew enabler payload: debug settings, package installer, FTP, cheats, update blocker.</span></div>
+        <div><b>Tethered</b><span>the exploit must be run again after every full power-off. Rest mode keeps it alive.</span></div>
+        <div><b>Update Blocker</b><span>payload that stops the console from downloading Sony's newest PUP. Your best friend.</span></div>
+        <div><b>PSN</b><span>do not sign a jailbroken console onto it. Bans are cheap for Sony, expensive for you.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "psum",
+  "version": "1.0.0",
+  "description": "PSUM - PS4 Update Manager. Find, grab, verify and deliver PS4 system firmware (PUP) for jailbroken consoles.",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "selftest": "node tools/selftest.js",
+    "cli": "node tools/cli.js"
+  },
+  "keywords": [
+    "ps4",
+    "firmware",
+    "pup",
+    "goldhen",
+    "jailbreak",
+    "homebrew"
+  ],
+  "author": "OnyxSoul",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OnyxSoul-1/PSUM.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "basic-ftp": "^6.2.6",
+    "express": "^5.3.0",
+    "megajs": "^1.3.10"
+  },
+  "bin": {
+    "psum": "tools/cli.js"
+  }
+}
