@@ -78,6 +78,36 @@ async function checkAsync(name, fn) {
     assert.strictEqual(compare('11.00', '11.50'), -1);
   });
 
+  /* ── mega links ── */
+  const mega = require('../src/mega');
+  check('mega: accepts real file and folder links (file + legacy formats)', () => {
+    const f = mega.parseLink('https://mega.nz/file/0Rg0CZTC#DT9EoUqPQTAN-_xK60GcmDIZpohPQRzEHdPgcoq_Aqc');
+    assert.strictEqual(f.id, '0Rg0CZTC');
+    assert.strictEqual(f.isFolder, false);
+    const d = mega.parseLink('https://mega.nz/folder/MYRmzapS#3eZ-c0tbVzdPwMsETHRm_Q');
+    assert.strictEqual(d.isFolder, true);
+    const l = mega.parseLink('https://mega.nz/#!0Rg0CZTC!DT9EoUqPQTAN-_xK60GcmDIZpohPQRzEHdPgcoq_Aqc');
+    assert.strictEqual(l.id, '0Rg0CZTC');
+  });
+
+  check('mega: cut-off key gets the plain-English "Wrong key length" message', () => {
+    let err = null;
+    try {
+      mega.parseLink('https://mega.nz/file/0Rg0CZTC#DT9EoUq');
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err, 'expected a parse error');
+    assert.ok(/cut off/i.test(err.message), err.message);
+    assert.ok(/Wrong key length/i.test(err.message), 'should name the megajs error so searches match');
+  });
+
+  check('mega: link with no hash is rejected with the fix', () => {
+    assert.throws(() => mega.parseLink('https://mega.nz/file/0Rg0CZTC'), /no key/i);
+    assert.throws(() => mega.parseLink('https://example.com/x#y'), /Not a MEGA link/);
+    assert.throws(() => mega.parseLink('not a url'), /does not look like a URL/);
+  });
+
   /* ── http resume ── */
   const payload = crypto.randomBytes(300 * 1024);
   const goodMd5 = crypto.createHash('md5').update(payload).digest('hex');
