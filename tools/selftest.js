@@ -99,7 +99,23 @@ async function checkAsync(name, fn) {
     }
     assert.ok(err, 'expected a parse error');
     assert.ok(/cut off/i.test(err.message), err.message);
-    assert.ok(/Wrong key length/i.test(err.message), 'should name the megajs error so searches match');
+    assert.ok(/22–43 characters/.test(err.message), 'should say what a real key looks like');
+  });
+
+  check('mega: a real 32-byte file key is routed to megajs file(), never Storage', () => {
+    // This is the regression that produced "Wrong key length. Key must be 128bit."
+    // for a perfectly valid link: Storage/AES wants 16 bytes, file links carry 32.
+    const { Storage, file: megaFile } = require('megajs');
+    const link = 'https://mega.nz/file/0Rg0CZTC#DT9EoUqPQTAN-_xK60GcmDIZpohPQRzEHdPgcoq_Aqc';
+    const parsed = mega.parseLink(link);
+    assert.strictEqual(mega.keyBytes(parsed.key), 32);
+    assert.throws(
+      () => Storage.fromJSON({ downloadId: parsed.id, key: parsed.key, directory: true, options: {} }),
+      /Wrong key length/
+    );
+    const f = megaFile(link);
+    assert.strictEqual(f.key.length, 32);
+    assert.strictEqual(f.downloadId, parsed.id);
   });
 
   check('mega: link with no hash is rejected with the fix', () => {
@@ -129,6 +145,13 @@ async function checkAsync(name, fn) {
   });
 
   await new Promise((r) => srv.listen(tmpPort, '127.0.0.1', r));
+
+  // a previous interrupted run can leave a partial file behind; the resume
+  // logic would happily append to it, so start the http tests from a clean slate
+  for (const stale of ['PS4UPDATE_12.00_SYS.PUP', 'PS4UPDATE_12.02_SYS.PUP', 'PS4UPDATE_6.72_SYS.PUP']) {
+    const p = path.join(downloader.DOWNLOAD_DIR, stale);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  }
 
   await checkAsync('http download -> md5 verify', async () => {
     const out = downloader.start({ version: '12.00', kind: 'sys', md5: goodMd5, source: { type: 'http', link: `http://127.0.0.1:${tmpPort}/PS4UPDATE.PUP` } });

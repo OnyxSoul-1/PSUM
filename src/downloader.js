@@ -157,11 +157,11 @@ function httpDownload(url, job, dest, signal) {
 
 // ---------- MEGA ----------
 async function megaDownload(link, version, job, dest, signal) {
-  const { storage, file, all } = await mega.resolve(link, version, (m) => {
-    job.error = null;
+  const resolved = await mega.resolve(link, version, (m) => {
     job.note = m;
     emit(job);
   });
+  const { file, close } = resolved;
   try {
     if (/\.(zip|7z|rar)$/i.test(file.name)) {
       throw new Error(
@@ -186,7 +186,7 @@ async function megaDownload(link, version, job, dest, signal) {
     }, signal);
   } finally {
     try {
-      storage.close();
+      await close();
     } catch {
       /* ignore */
     }
