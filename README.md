@@ -59,6 +59,11 @@ laptop, phone — any device on your network), or point PSUM at a path on the ma
 catalogue, SYS or REC), warns about partial/oversized/wrong files, and files it in `./downloads` under a clean name.
 This is the fastest route when MEGA is blocked by your ISP.
 
+Picking a file always **hashes it in the browser first** (`public/md5.js` in a Web Worker, streaming — a 1 GB PUP never
+loads into memory and never touches the network), then matches the hash against the catalogue to say *"this is the real
+14.00 SYS PUP"* or *"not that version"*. With a server running it also stores the file in `./downloads`; without one
+(GitHub Pages) it still verifies and offers the file back as `PS4UPDATE.PUP` for the USB stick.
+
 Raw-upload equivalent for terminals:
 
 ```bash
@@ -144,7 +149,9 @@ psum hosts           # URLs to open on the console
 npm run selftest
 ```
 
-19 offline checks: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
+`npm run selftest` runs 19 offline checks plus a browser-MD5 parity suite
+(`tools/test-md5.js`: `public/md5.js` against node's crypto on every awkward length, chunking and the RFC vectors).
+The rest: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
 resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, MEGA link parsing
 (including the 32-byte-key vs 16-byte-storage trap), local PUP import with hash→catalogue matching, and a real FTP
 round-trip against a throwaway in-process FTP server (probe, upload, byte-for-byte compare, `ECONNREFUSED` hint).

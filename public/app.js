@@ -337,23 +337,141 @@ function impKind() {
   return $('#impKind').value;
 }
 
+/* ── pick files: works with or without a server ──
+   1. hash the file locally (Web Worker, streaming) — proves it is the right PUP,
+      live, with no upload and no network at all
+   2. if a PSUM server is there, also upload it so it lands in ./downloads
+   3. if there isn't, offer the file back as a download named PS4UPDATE.PUP,
+      ready to drop on the USB stick */
+function verifyInBrowser(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker('verify-worker.js');
+    } catch (e) {
+      return reject(new Error('this browser blocks web workers'));
+    }
+    worker.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.type === 'progress') onProgress(m.bytes);
+      else if (m.type === 'done') {
+        worker.terminate();
+        resolve({ md5: m.md5, bytes: m.bytes });
+      } else if (m.type === 'error') {
+        worker.terminate();
+        reject(new Error(m.message));
+      }
+    };
+    worker.onerror = (err) => {
+      worker.terminate();
+      reject(new Error((err && err.message) || 'worker failed'));
+    };
+    worker.postMessage({ type: 'verify', file });
+  });
+}
+
+function catalogueMatch(md5) {
+  const snap = staticSnapshot();
+  if (!snap) return null;
+  const h = String(md5 || '').toLowerCase();
+  for (const f of snap.firmwares) {
+    if (f.sysMd5 && f.sysMd5.toLowerCase() === h) return { version: f.version, kind: 'sys', fw: f };
+    if (f.recMd5 && f.recMd5.toLowerCase() === h) return { version: f.version, kind: 'rec', fw: f };
+  }
+  return null;
+}
+
 async function uploadFile(file) {
-  if (needsServer('Importing a file')) return;
   const out = $('#impOut');
   const bar = $('#impBar');
+  if (!file) return;
   out.classList.remove('hidden');
   out.className = 'result';
-  if (!file) return;
-  if (!/\.(pup|bin)$/i.test(file.name) && file.size < 300 * 1024 * 1024) {
-    out.className = 'result bad';
-    out.textContent = `“${file.name}” doesn't look like a PUP (needs .pup and ~400 MB+ for an update). If you're sure, still fine — PSUM will hash it and tell you what it is.`;
-  }
   bar.className = 'bar';
   bar.style.width = '0%';
-  out.textContent = `Uploading ${file.name} (${humanSize(file.size)}) …`;
 
+  const wantsVersion = impVer();
+  out.innerHTML = `Reading <b>${esc(file.name)}</b> (${humanSize(file.size)}) in your browser…<br><span class="muted tiny">The file is not uploaded for this step — the hash is computed locally.</span>`;
+
+  let local = null;
+  try {
+    local = await verifyInBrowser(file, (bytes) => {
+      const pct = file.size ? (bytes / file.size) * 100 : 0;
+      bar.style.width = `${pct}%`;
+      out.innerHTML = `Hashing <b>${esc(file.name)}</b> — ${humanSize(bytes)} / ${humanSize(file.size)} (${pct.toFixed(0)}%)…`;
+    });
+  } catch (e) {
+    // no worker support (old browser, file://): fall through and let the server hash it
+    local = null;
+    out.innerHTML = `Could not hash the file locally (${esc(e.message)}). Trying the server path…`;
+  }
+
+  if (local) {
+    const match = catalogueMatch(local.md5);
+    const claimed = wantsVersion ? staticFirmwares('').find((f) => f.version === String(wantsVersion)) : null;
+    const expected = match ? (match.kind === 'rec' ? match.fw.recMd5 : match.fw.sysMd5) : claimed ? (impKind() === 'rec' ? claimed.recMd5 : claimed.sysMd5) : null;
+    const matches = expected ? expected.toLowerCase() === local.md5 : null;
+
+    const lines = [];
+    lines.push(`<b>${esc(file.name)}</b> · ${humanSize(local.bytes)}`);
+    lines.push(`md5 <code>${esc(local.md5)}</code>`);
+    if (match) {
+      lines.push(`✅ <b>This is the real ${esc(match.version)} ${match.kind.toUpperCase()} PUP.</b> The hash matches the archive exactly, so the file is complete and genuine.`);
+    } else if (matches === false) {
+      lines.push(`❌ <b>Not ${esc(claimed ? claimed.version : wantsVersion)} ${impKind().toUpperCase()}.</b> That version's md5 is <code>${esc(expected)}</code>. This file is either a different version, a partial/corrupt download, or not a PS4 PUP.`);
+      const guess = catalogueMatch(local.md5);
+      if (guess) lines.push(`It <i>does</i> match ${esc(guess.version)} ${guess.kind.toUpperCase()}.`);
+    } else {
+      lines.push('⚠ No catalogue hash to compare against, so treat it as unverified. Cross-check it on the archive page before flashing.');
+    }
+    out.className = `result ${match ? 'good' : matches === false ? 'bad' : ''}`;
+    bar.className = `bar ${match ? 'good' : matches === false ? 'bad' : ''}`;
+    bar.style.width = '100%';
+    out.innerHTML = lines.join('<br>');
+
+    if (!match && matches === false) {
+      toast('That file is not the PUP you asked for — see the md5', 'bad');
+      return;
+    }
+
+    if (STATIC_MODE) {
+      const dl = document.createElement('div');
+      dl.style.marginTop = '10px';
+      const a = document.createElement('a');
+      a.className = 'btn small';
+      a.href = URL.createObjectURL(file);
+      a.download = 'PS4UPDATE.PUP';
+      a.textContent = 'save it back as PS4UPDATE.PUP';
+      dl.appendChild(a);
+      const hint = document.createElement('div');
+      hint.className = 'muted tiny';
+      hint.style.marginTop = '8px';
+      hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy that file to the stick as <code>PS4/UPDATE/PS4UPDATE.PUP</code>. To have PSUM store and deliver it for you, run <code>npm start</code>.';
+      dl.appendChild(hint);
+      out.appendChild(dl);
+      toast('Verified in your browser — genuine PUP', 'good');
+      return;
+    }
+
+    // keep the verdict visible while the upload runs in the same panel
+    const verdict = out.innerHTML;
+    await serverImport(file, out, bar, verdict);
+    return;
+  }
+
+  await serverImport(file, out, bar);
+}
+
+// test hook: the jsdom suite needs to drive this directly
+if (typeof window !== 'undefined') window.__testUpload = (f) => uploadFile(f);
+
+async function serverImport(file, out, bar, keepHtml) {
   const qs = new URLSearchParams({ kind: impKind() });
   if (impVer()) qs.set('version', impVer());
+  bar.className = 'bar';
+  bar.style.width = '0%';
+  const prefix = keepHtml ? `${keepHtml}<br><span class="muted tiny">Now uploading it to PSUM so it lands in ./downloads…</span>` : '';
+  out.innerHTML = `${prefix}<br><span class="muted tiny">Uploading ${esc(file.name)} (${humanSize(file.size)})…</span>`;
 
   const xhr = new XMLHttpRequest();
   xhr.open('POST', `/api/import?${qs.toString()}`);
@@ -362,33 +480,38 @@ async function uploadFile(file) {
     if (!e.lengthComputable) return;
     const pct = (e.loaded / e.total) * 100;
     bar.style.width = `${pct}%`;
-    out.textContent = `Uploading ${file.name} — ${humanSize(e.loaded)} / ${humanSize(e.total)} (${pct.toFixed(0)}%)`;
+    out.innerHTML = `${prefix}<br><span class="muted tiny">Uploading ${esc(file.name)} — ${humanSize(e.loaded)} / ${humanSize(e.total)} (${pct.toFixed(0)}%)</span>`;
   };
   xhr.onload = () => {
     let data = {};
-    try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+    try {
+      data = JSON.parse(xhr.responseText || '{}');
+    } catch {}
     bar.style.width = '100%';
     if (xhr.status >= 200 && xhr.status < 300) {
-      showImportResult(data);
+      showImportResult(data, prefix);
       refreshFiles();
       refreshJobs();
     } else {
       bar.className = 'bar bad';
       out.className = 'result bad';
-      out.textContent = data.error || `Upload failed (HTTP ${xhr.status})`;
+      if (xhr.status === 404 || xhr.status === 405) {
+        out.innerHTML = 'This page is running without the PSUM server, so it cannot store files. The local hash check above still works — or run <code>npm start</code>.';
+        enterStaticMode();
+      } else {
+        out.textContent = data.error || `Upload failed (HTTP ${xhr.status})`;
+      }
     }
   };
   xhr.onerror = () => {
     bar.className = 'bar bad';
     out.className = 'result bad';
-    out.textContent = 'Upload failed — connection dropped. Large files on flaky Wi-Fi do that; try the USB-stick path or a cable.';
+    out.textContent = 'Upload failed — connection dropped. Large files on flaky Wi-Fi do that; try a cable, or use the USB-stick path.';
   };
-  // send the File object directly: XHR sets multipart/form-data with one file
-  // part and streams it from disk, so a 1 GB PUP never lands in JS memory.
   xhr.send(file);
 }
 
-function showImportResult(d) {
+function showImportResult(d, keepHtml) {
   const out = $('#impOut');
   const bar = $('#impBar');
   const good = d.ok === true;
@@ -411,12 +534,16 @@ function showImportResult(d) {
   }
   lines.push('');
   lines.push(good ? '✅ Good file. Next: <b>Deliver to PS4</b> tab (USB, FTP) — or go straight to Settings → System Software Update.' : 'Do not flash that file as-is.');
-  out.innerHTML = lines.join('<br>');
+  const html = lines.join('<br>');
+  out.innerHTML = keepHtml ? `${keepHtml}<hr style="border:none;border-top:1px solid #223052;margin:12px 0">${html}` : html;
   toast(good ? 'PUP imported and verified' : 'PUP imported, but look at the warnings', good ? 'good' : 'bad');
 }
 
 async function importPath() {
-  if (needsServer('Importing a file')) return;
+  if (STATIC_MODE) {
+    toast('Reading a path only works on the machine running PSUM. Use “choose file” here — it verifies in your browser.', 'bad');
+    return;
+  }
   const p = $('#impPath').value.trim();
   const out = $('#impOut');
   out.classList.remove('hidden');
