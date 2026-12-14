@@ -6,11 +6,13 @@
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",
-    "selftest": "node tools/test-md5.js && node tools/selftest.js",
+    "selftest": "node tools/test-md5.js && node tools/selftest.js && node tools/test-stick.js && node tools/test-pages.js",
     "cli": "node tools/cli.js",
     "static": "node tools/build-static.js",
     "prestart": "node tools/build-static.js",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test:stick": "node tools/test-stick.js",
+    "test:pages": "node tools/test-pages.js"
   },
   "keywords": [
     "ps4",

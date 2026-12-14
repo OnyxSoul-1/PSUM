@@ -446,8 +446,17 @@ async function uploadFile(file) {
       const hint = document.createElement('div');
       hint.className = 'muted tiny';
       hint.style.marginTop = '8px';
-      hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy that file to the stick as <code>PS4/UPDATE/PS4UPDATE.PUP</code>. To have PSUM store and deliver it for you, run <code>npm start</code>.';
+      hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy that file to the stick as <code>PS4/UPDATE/PS4UPDATE.PUP</code>. ' +
+        'Once it is on the stick, <a href="check.html"><b>check it straight from the stick →</b></a> — same hash test, so a bad copy gets caught before the console does. ' +
+        'To have PSUM store and deliver it for you, run <code>npm start</code>.';
       dl.appendChild(hint);
+      const stick = document.createElement('a');
+      stick.className = 'btn ghost small';
+      stick.style.marginTop = '10px';
+      stick.style.display = 'inline-block';
+      stick.href = 'check.html';
+      stick.textContent = 'I put it on the USB stick — check it there';
+      dl.appendChild(stick);
       out.appendChild(dl);
       toast('Verified in your browser — genuine PUP', 'good');
       return;
@@ -456,6 +465,17 @@ async function uploadFile(file) {
     // keep the verdict visible while the upload runs in the same panel
     const verdict = out.innerHTML;
     await serverImport(file, out, bar, verdict);
+    // the file is in ./downloads now; the next stop is the stick, and the stick test proves the copy
+    // (skip when the upload itself failed — the panel is showing the error, not a success)
+    if (out.className.includes('good')) {
+      const stick = document.createElement('a');
+      stick.className = 'btn ghost small';
+      stick.style.marginTop = '10px';
+      stick.style.display = 'inline-block';
+      stick.href = 'check.html';
+      stick.textContent = 'copy it to the USB stick, then check it there →';
+      out.appendChild(stick);
+    }
     return;
   }
 
