@@ -34,6 +34,8 @@ function lanUrls() {
 }
 
 function fwView(fw, latest) {
+  // NOTE: fw comes from data/firmware.json, which carries optional extras like
+  // `guide`; spread first so those survive. Do not rebuild this object field by field.
   return {
     ...fw,
     status: catalog.status(fw, latest),

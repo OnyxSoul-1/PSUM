@@ -156,7 +156,7 @@ async function loadFirmwares() {
         <td class="ver">${esc(f.version)}</td>
         <td>${statusBadge}</td>
         <td>${jbBadge}</td>
-        <td>${f.chain ? esc(f.chain) : '<span class="muted">—</span>'}</td>
+        <td${f.guide ? ` title="${esc(f.guide)}"` : ''}>${f.chain ? esc(f.chain) : '<span class="muted">—</span>'}</td>
         <td class="md5">${md5}</td>
         <td><button class="btn small" data-pick="${esc(f.version)}">use</button></td>
       </tr>`;
@@ -203,6 +203,7 @@ async function checkCurrent() {
       lines.push(esc(info.reason));
       lines.push(`Highest jailbreakable: ${esc(info.max)}. A PS4 cannot be downgraded, so this console needs a newer exploit before it can run homebrew.`);
     }
+    if (fw.guide) lines.push('', `<span class="muted">${esc(fw.guide)}</span>`);
     out.innerHTML = lines.join('<br>');
     out.classList.add(info.ok ? 'good' : 'bad');
   } catch (e) {

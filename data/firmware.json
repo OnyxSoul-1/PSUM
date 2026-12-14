@@ -37,7 +37,8 @@
       "jailbreak": true,
       "goldhen": "GHv2.4b18.13",
       "chain": "Slopkit + Afterglow (browser/WebKit)",
-      "note": "WebKit only, BD-JB does not work here. Some apps crash in rest mode."
+      "note": "WebKit only, BD-JB does not work here. Some apps crash in rest mode.",
+      "guide": "Upgrade from 13.52 is safe for your data with the SYS PUP (not REC). Size ~480 MB, MD5 8b844e5e5bb63ed19ef64b8971b400b0. No PS4 app needed: PC + USB + Settings > System Software Update."
     },
     {
       "version": "13.52",
@@ -48,7 +49,8 @@
       "jailbreak": true,
       "goldhen": "GHv2.4b18.12",
       "chain": "Slopkit + Relapse (browser/WebKit)",
-      "note": "Relapse went public in September 2026."
+      "note": "Relapse went public in September 2026.",
+      "guide": "leaving 13.52 for 14.00 is possible but pointless: both are jailbroken, 14.00 is closer to the ceiling and has rest-mode crashes. A PS4 cannot be downgraded."
     },
     {
       "version": "13.50",
