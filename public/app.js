@@ -1,0 +1,522 @@
+/* PSUM front-end. Plain JS, no build step. */
+'use strict';
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+const state = {
+  firmwares: [],
+  latest: null,
+  meta: null,
+  jobs: new Map(),
+  pollTimer: null,
+  files: [],
+};
+
+/* ─────────────── helpers ─────────────── */
+async function api(path, opts) {
+  const res = await fetch(path, {
+    headers: { 'content-type': 'application/json' },
+    ...opts,
+    body: opts && opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    const err = new Error(data.error || `HTTP ${res.status}`);
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+function toast(msg, kind) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = `toast show ${kind || ''}`;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (el.className = 'toast'), 4200);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function humanSize(bytes) {
+  if (!bytes) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  let n = Number(bytes);
+  while (n >= 1024 && i < u.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+function humanSpeed(bps) {
+  if (!bps) return '—';
+  return `${humanSize(bps)}/s`;
+}
+
+function timeAgo(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  return `${Math.round(s / 3600)}h ago`;
+}
+
+/* ─────────────── tabs ─────────────── */
+$$('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    $$('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+    $$('.tabpane').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab.dataset.tab}`));
+  });
+});
+
+function goTab(name) {
+  const t = $(`.tab[data-tab="${name}"]`);
+  if (t) t.click();
+}
+
+/* ─────────────── boot ─────────────── */
+async function boot() {
+  try {
+    const meta = await api('/api/meta');
+    state.meta = meta;
+    state.latest = meta.latestFromPsn;
+
+    $('#psnPill').innerHTML = `psn: <b>${esc(state.latest || 'n/a')}</b>`;
+    $('#jbPill').innerHTML = `jailbreak ≤ <b>${esc(meta.jailbreakMax)}</b>`;
+
+    const lan = (meta.lanUrls || [])[0];
+    const hostUrl = lan ? `${lan.url}/host/` : `${location.origin}/host/`;
+    state.hostUrl = hostUrl;
+    $('#lanPill').innerHTML = `host: <b>${esc(lan ? lan.ip : location.hostname)}</b>`;
+    $('#hostUrl').textContent = hostUrl;
+    $('#openHost').href = '/host/';
+
+    $('#adviceLine').innerHTML = state.latest
+      ? `Sony currently serves <b>${esc(state.latest)}</b>. Public jailbreaks stop at <b>${esc(meta.jailbreakMax)}</b>. ` +
+        `${compare(state.latest, meta.jailbreakMax) > 0 ? 'If you are on the latest, you updated past the fun. Sorry.' : 'Right now the newest PUP is still jailbreakable — but that changes without warning.'}`
+      : `Public jailbreaks stop at <b>${esc(meta.jailbreakMax)}</b>. Anything newer is a one-way door.`;
+
+    await loadFirmwares();
+    await refreshFiles();
+    await refreshJobs();
+    startPolling();
+  } catch (e) {
+    toast(`Server error: ${e.message}`, 'bad');
+  }
+}
+
+function compare(a, b) {
+  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/* ─────────────── firmware table ─────────────── */
+async function loadFirmwares() {
+  const q = $('#search').value.trim();
+  const jb = $('#onlyJb').checked ? '1' : '';
+  const data = await api(`/api/firmwares?q=${encodeURIComponent(q)}&jailbreak=${jb}`);
+  state.firmwares = data.firmwares;
+  state.latest = data.latestFromPsn || state.latest;
+
+  const dl = $('#verList');
+  dl.innerHTML = state.firmwares.map((f) => `<option value="${esc(f.version)}">`).join('');
+
+  const tbody = $('#fwTable tbody');
+  tbody.innerHTML = state.firmwares
+    .map((f) => {
+      const statusBadge =
+        f.status === 'current'
+          ? '<span class="badge info">newest on PSN</span>'
+          : f.status === 'behind'
+          ? '<span class="badge dim">archived</span>'
+          : f.status === 'ahead'
+          ? '<span class="badge warn">not on PSN yet</span>'
+          : '<span class="badge dim">archived</span>';
+      const jbBadge = f.jailbreak
+        ? `<span class="badge ok">yes</span>`
+        : `<span class="badge no">no public exploit</span>`;
+      const md5 = f.sysMd5 ? `<code>${esc(f.sysMd5)}</code>` : '<span class="muted">—</span>';
+      return `<tr>
+        <td class="ver">${esc(f.version)}</td>
+        <td>${statusBadge}</td>
+        <td>${jbBadge}</td>
+        <td>${f.chain ? esc(f.chain) : '<span class="muted">—</span>'}</td>
+        <td class="md5">${md5}</td>
+        <td><button class="btn small" data-pick="${esc(f.version)}">use</button></td>
+      </tr>`;
+    })
+    .join('');
+
+  $$('[data-pick]', tbody).forEach((b) =>
+    b.addEventListener('click', () => {
+      $('#dlVer').value = b.dataset.pick;
+      $('#dlMd5').value = '';
+      goTab('get');
+      toast(`Selected ${b.dataset.pick} — paste a source link next.`);
+    })
+  );
+
+  $('#fwFoot').textContent = `${state.firmwares.length} version(s) · newest PSN: ${state.latest || 'unknown'} · jailbreak max ${state.meta.jailbreakMax} · archive data from darthsternie.net, jailbreak support from WebKitty`;
+}
+
+$('#search').addEventListener('input', () => loadFirmwares());
+$('#onlyJb').addEventListener('change', () => loadFirmwares());
+
+/* ─────────────── check my console ─────────────── */
+$('#checkCur').addEventListener('click', checkCurrent);
+$('#curVer').addEventListener('keydown', (e) => e.key === 'Enter' && checkCurrent());
+
+async function checkCurrent() {
+  const raw = $('#curVer').value.trim();
+  const out = $('#curResult');
+  out.className = 'result';
+  out.classList.remove('hidden');
+  if (!raw) return toast('Type your firmware version first, e.g. 11.00', 'bad');
+  try {
+    const fw = await api(`/api/firmwares/${encodeURIComponent(raw)}`);
+    const info = fw.jailbreakInfo;
+    const lines = [];
+    lines.push(`<b>Firmware ${esc(fw.version)}</b> — ${info.ok ? '<span class="badge ok">jailbreakable</span>' : '<span class="badge no">not jailbreakable yet</span>'}`);
+    if (info.ok) {
+      if (info.chain) lines.push(`Chain: ${esc(info.chain)}`);
+      if (info.goldhen) lines.push(`GoldHEN: ${esc(info.goldhen)}`);
+      lines.push(`Highest jailbreakable right now: ${esc(info.max)} — do not update past it.`);
+      if (fw.version === state.latest) lines.push(`You are on the newest PSN firmware. Turn on Update Blocker immediately.`);
+      else lines.push(`You are behind the newest PSN firmware (${esc(state.latest || '?')}). Staying put is safer than updating.`);
+    } else {
+      lines.push(esc(info.reason));
+      lines.push(`Highest jailbreakable: ${esc(info.max)}. A PS4 cannot be downgraded, so this console needs a newer exploit before it can run homebrew.`);
+    }
+    out.innerHTML = lines.join('<br>');
+    out.classList.add(info.ok ? 'good' : 'bad');
+  } catch (e) {
+    out.textContent = e.message;
+    out.classList.add('bad');
+  }
+}
+
+/* ─────────────── downloads ─────────────── */
+$('#dlStart').addEventListener('click', startDownload);
+$('#dlRefresh').addEventListener('click', () => {
+  refreshJobs();
+  refreshFiles();
+});
+
+$('#dlWhere').addEventListener('click', async () => {
+  const version = $('#dlVer').value.trim();
+  const out = $('#dlWhereOut');
+  out.classList.remove('hidden');
+  if (!version) {
+    out.className = 'result bad';
+    out.textContent = 'Pick a firmware version first.';
+    return;
+  }
+  try {
+    const data = await api(`/api/firmwares/${encodeURIComponent(version)}/where`);
+    const rows = data.sources
+      .map(
+        (s) =>
+          `<b>${esc(s.label)}</b><br><a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(s.page)}</a><br><span class="muted">${esc(s.note)}</span>`
+      )
+      .join('<hr style="border:none;border-top:1px solid #223052;margin:12px 0">');
+    const md5 = data.md5 ? `<br>MD5 for ${esc(data.version)} SYS: <code>${esc(data.md5)}</code>` : '';
+    out.className = 'result';
+    out.innerHTML = rows + md5 + `<br><br><span class="muted tiny">MEGA “file” links are the ones PSUM can download directly. Folder links work too — PSUM picks the matching PUP inside.</span>`;
+  } catch (e) {
+    out.className = 'result bad';
+    out.textContent = e.message;
+  }
+});
+
+async function startDownload() {
+  const version = $('#dlVer').value.trim();
+  const kind = $('#dlKind').value;
+  const md5 = $('#dlMd5').value.trim();
+  const link = $('#dlSource').value.trim();
+  if (!version) return toast('Pick a firmware version', 'bad');
+  if (!link) {
+    toast('Paste a source link, or use “Where do I get the link?”', 'bad');
+    return;
+  }
+  const body = { version, kind, md5: md5 || undefined, source: { type: /mega\.nz|mega\.co\.nz/.test(link) ? 'mega' : 'http', link } };
+  try {
+    const data = await api('/api/downloads', { method: 'POST', body });
+    toast(`Started: ${version} ${kind.toUpperCase()}`, 'good');
+    state.jobs.set(data.job.id, data.job);
+    renderJobs();
+    startPolling();
+  } catch (e) {
+    toast(e.message, 'bad');
+  }
+}
+
+function startPolling() {
+  if (state.pollTimer) return;
+  state.pollTimer = setInterval(async () => {
+    const active = Array.from(state.jobs.values()).some((j) => ['queued', 'downloading', 'verifying'].includes(j.state));
+    if (!active && !$('#tab-get').classList.contains('active')) return;
+    await refreshJobs();
+  }, 1200);
+}
+
+async function refreshJobs() {
+  try {
+    const data = await api('/api/downloads/jobs');
+    data.jobs.forEach((j) => state.jobs.set(j.id, j));
+    renderJobs();
+  } catch {
+    /* server restarting */
+  }
+}
+
+function jobCard(j) {
+  const pct = j.state === 'done' ? 100 : j.percent || 0;
+  const barClass = j.state === 'error' ? 'bad' : j.state === 'done' ? 'good' : '';
+  const stateBadge =
+    j.state === 'done'
+      ? j.verified === true
+        ? '<span class="badge ok">verified</span>'
+        : j.verified === null
+        ? '<span class="badge warn">no md5 to check</span>'
+        : '<span class="badge ok">done</span>'
+      : j.state === 'error'
+      ? '<span class="badge no">error</span>'
+      : j.state === 'verifying'
+      ? '<span class="badge info">checking md5</span>'
+      : j.state === 'cancelled'
+      ? '<span class="badge dim">cancelled</span>'
+      : `<span class="badge info">${esc(j.state)}</span>`;
+
+  const meta = [
+    `${j.kind === 'rec' ? 'REC' : 'SYS'}`,
+    j.total ? `${humanSize(j.received)} / ${humanSize(j.total)}` : '',
+    j.speed && j.state === 'downloading' ? humanSpeed(j.speed) : '',
+    j.source ? `via ${j.source}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return `<div class="job">
+    <div class="job-head">
+      <div class="job-title">${esc(j.version)} ${stateBadge}</div>
+      <div class="job-meta">${esc(meta)}</div>
+    </div>
+    <div class="progress"><div class="bar ${barClass}" style="width:${pct}%"></div></div>
+    ${j.error ? `<div class="muted tiny" style="color:#ff8fa3;margin-top:8px">${esc(j.error)}</div>` : ''}
+    ${j.note ? `<div class="muted tiny" style="margin-top:6px">${esc(j.note)}</div>` : ''}
+    ${j.state === 'done' && j.file ? `<div class="muted tiny" style="margin-top:6px">saved: <code>${esc(j.file)}</code>${j.actualMd5 ? ` · md5 <code>${esc(j.actualMd5)}</code>` : ''}</div>` : ''}
+  </div>`;
+}
+
+function renderJobs() {
+  const jobs = Array.from(state.jobs.values()).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+  const wrap = $('#jobs');
+  if (!jobs.length) {
+    wrap.innerHTML = '<p class="muted tiny">No downloads yet.</p>';
+  } else {
+    wrap.innerHTML = jobs.map(jobCard).join('');
+  }
+  const activeCount = jobs.filter((j) => ['queued', 'downloading', 'verifying'].includes(j.state)).length;
+  $('#jobsHint').textContent = activeCount ? `${activeCount} active` : 'idle';
+  if (!activeCount && state.pollTimer) {
+    clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
+  renderFileSelect();
+}
+
+async function refreshFiles() {
+  try {
+    const data = await api('/api/downloads');
+    data.files.forEach((f) => {
+      if (!Array.from(state.jobs.values()).some((j) => j.file === f.path)) {
+        state.jobs.set(f.name, { id: f.name, version: f.name.replace(/^PS4UPDATE_/, '').replace(/_(SYS|REC)\.PUP$/i, ''), kind: /_REC/.test(f.name) ? 'rec' : 'sys', state: 'done', verified: null, file: f.path, total: f.size, received: f.size, percent: 100 });
+      }
+    });
+    state.files = data.files;
+    const wrap = $('#files');
+    wrap.innerHTML = data.files.length
+      ? `<div class="files">${data.files
+          .map(
+            (f) => `<div class="file">
+              <div><code>${esc(f.name)}</code> <span class="muted tiny">${humanSize(f.size)}</span></div>
+              <div class="row tight">
+                <a class="btn small" href="/downloads/${encodeURIComponent(f.name)}" download>download</a>
+                <button class="btn small" data-send="${esc(f.name)}">send to PS4</button>
+              </div>
+            </div>`
+          )
+          .join('')}</div>`
+      : '<p class="muted tiny">Nothing downloaded yet.</p>';
+
+    $$('[data-send]', wrap).forEach((b) =>
+      b.addEventListener('click', () => {
+        $('#upFile').value = b.dataset.send;
+        goTab('deliver');
+        toast(`Ready to send ${b.dataset.send}`);
+      })
+    );
+    renderHostFiles(data.files);
+    renderFileSelect();
+  } catch {
+    /* view-only issue */
+  }
+}
+
+function renderFileSelect() {
+  const sel = $('#upFile');
+  const files = state.files.map((f) => f.name);
+  const current = sel.value;
+  sel.innerHTML = files.length ? files.map((n) => `<option>${esc(n)}</option>`).join('') : '<option value="">(no files yet)</option>';
+  if (files.includes(current)) sel.value = current;
+}
+
+function renderHostFiles(files) {
+  const el = $('#hostFiles');
+  if (!files.length) {
+    el.innerHTML = '<p class="muted tiny">No files in ./downloads yet — download one on the “Download PUP” tab first.</p>';
+    return;
+  }
+  const base = (state.meta.lanUrls && state.meta.lanUrls[0] ? state.meta.lanUrls[0].url : location.origin);
+  el.innerHTML = `<div class="files">${files
+    .map(
+      (f) => `<div class="file">
+        <div><code>${esc(f.name)}</code> <span class="muted tiny">${humanSize(f.size)}</span></div>
+        <a class="btn small" href="/downloads/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">${esc(base)}/downloads/${esc(f.name)}</a>
+      </div>`
+    )
+    .join('')}</div>`;
+}
+
+/* ─────────────── FTP delivery ─────────────── */
+function ftpBody() {
+  return {
+    host: $('#ftpHost').value.trim(),
+    port: $('#ftpPort').value.trim() || 2121,
+    user: $('#ftpUser').value.trim() || 'anonymous',
+    password: $('#ftpPass').value,
+  };
+}
+
+$('#ftpScan').addEventListener('click', async () => {
+  const out = $('#scanOut');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  out.textContent = 'Scanning your LAN for a console with the GoldHEN FTP port open… (a few seconds)';
+  try {
+    const data = await api('/api/ps4/scan');
+    const hits = data.candidates;
+    if (!hits.length) {
+      out.className = 'result bad';
+      out.innerHTML = `No candidates on ${esc((data.subnet || []).join(', '))}.<br>
+        Things to check: is the PS4 on the same Wi-Fi/LAN (not guest network)? Is it jailbroken right now with GoldHEN? Try the IP by hand — Settings → System → System Information on the console.`;
+      return;
+    }
+    out.className = 'result good';
+    out.innerHTML =
+      `Scanned ${data.scanned} hosts. Candidates:<br>` +
+      hits
+        .map(
+          (h) =>
+            `<button class="btn small" data-ip="${esc(h.ip)}" style="margin:4px 6px 0 0">${esc(h.ip)}${h.likely ? ' · FTP' : ''}</button>`
+        )
+        .join('');
+    $$('[data-ip]', out).forEach((b) =>
+      b.addEventListener('click', () => {
+        $('#ftpHost').value = b.dataset.ip;
+        toast(`PS4 IP set to ${b.dataset.ip}`);
+      })
+    );
+  } catch (e) {
+    out.className = 'result bad';
+    out.textContent = e.message;
+  }
+});
+
+$('#ftpProbe').addEventListener('click', async () => {
+  const out = $('#probeOut');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  out.textContent = 'Connecting…';
+  try {
+    const data = await api('/api/ps4/probe', { method: 'POST', body: ftpBody() });
+    out.className = 'result good';
+    out.innerHTML = `Connected to <code>${esc(data.host)}</code>. Working directory: <code>${esc(data.pwd)}</code><br>Root contains: ${data.entries.slice(0, 14).map((e) => `<code>${esc(e)}</code>`).join(' ')}`;
+  } catch (e) {
+    out.className = 'result bad';
+    out.innerHTML = `${esc(e.message)}${e.data && e.data.hint ? `<br><br><span class="muted">${esc(e.data.hint).replace(/\n/g, '<br>')}</span>` : ''}`;
+  }
+});
+
+$('#upGo').addEventListener('click', async () => {
+  const file = $('#upFile').value;
+  const out = $('#upOut');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  if (!file) return toast('Nothing to upload — download a PUP first.', 'bad');
+  const body = {
+    ...ftpBody(),
+    file,
+    remoteDir: $('#upDir').value.trim() || '/',
+    remoteName: $('#upName').value.trim() || undefined,
+  };
+  const bar = $('#upBar');
+  bar.className = 'bar';
+  bar.style.width = '0%';
+  out.textContent = `Uploading ${file} to ${body.host}:${body.port}${body.remoteDir} …`;
+  $('#upGo').disabled = true;
+
+  // fake-but-honest progress: we only get a completion from the server, so show activity
+  let p = 4;
+  const tick = setInterval(() => {
+    p = Math.min(92, p + Math.random() * 6);
+    bar.style.width = `${p}%`;
+  }, 700);
+
+  try {
+    const data = await api('/api/ps4/upload', { method: 'POST', body });
+    clearInterval(tick);
+    bar.className = 'bar good';
+    bar.style.width = '100%';
+    out.className = 'result good';
+    out.innerHTML = `Uploaded to <code>${esc(data.remotePath)}</code> · ${humanSize(data.bytes)} in ${(data.elapsedMs / 1000).toFixed(1)}s.` +
+      (data.listing ? `<br><br>Connection is alive — PSUM then go to the console: <b>Settings → System Software Update</b> / Safe Mode → <b>Update System Software</b> when the console asks for a storage device. Firmware is <b>not</b> installed by FTP itself.` : '');
+  } catch (e) {
+    clearInterval(tick);
+    bar.className = 'bar bad';
+    bar.style.width = '100%';
+    out.className = 'result bad';
+    out.innerHTML = `${esc(e.message)}${e.data && e.data.hint ? `<br><br><span class="muted">${esc(e.data.hint).replace(/\n/g, '<br>')}</span>` : ''}`;
+  } finally {
+    $('#upGo').disabled = false;
+  }
+});
+
+/* ─────────────── host tab ─────────────── */
+$('#copyHost').addEventListener('click', async () => {
+  const url = state.hostUrl || `${location.origin}/host/`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Host URL copied — type it in the PS4 browser.', 'good');
+  } catch {
+    toast(url);
+  }
+});
+
+boot();

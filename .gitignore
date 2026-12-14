@@ -1,0 +1,13 @@
+node_modules/
+dist/
+out/
+build/
+.DS_Store
+*.log
+
+# Downloads + staging. These are large (400MB - 1GB PUP files) and never belong in Git.
+downloads/
+.tmp/
+
+# Local, machine-specific config
+.env
