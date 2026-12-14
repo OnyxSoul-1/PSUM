@@ -170,8 +170,9 @@ data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 
 `npm start` serves the full app: real PSN lookups, downloads, LAN scan, FTP, file import.
 
-`public/` is also a working **static** copy — GitHub Pages serves it at
-<https://onyxsoul-1.github.io/PSUM/public/>. There is no server there, so PSUM detects that and switches to a snapshot
+`public/` is also a working **static** copy. GitHub Pages is wired to this branch, so
+<https://onyxsoul-1.github.io/PSUM/> (root, `index.html` → redirect) and
+<https://onyxsoul-1.github.io/PSUM/public/> (the dashboard itself) both open it. There is no server there, so PSUM detects that and switches to a snapshot
 mode: the firmware table, jailbreak verdicts and "check my console" run from `public/fwdata.js` (regenerate with
 `npm run static`), and actions that need the backend say *"run `npm start`"* instead of failing silently.
 The jailbreak host under `/host/` is plain files and works there too.
