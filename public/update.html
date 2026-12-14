@@ -32,6 +32,7 @@
   </div>
   <div class="topbar-right">
     <a class="pill" href="index.html">PSUM home</a>
+    <a class="pill" href="check.html" style="border-color:rgba(55,214,122,.45);background:rgba(55,214,122,.08);color:#c9f7dd">✓ check my stick</a>
     <a class="pill" href="13.52-to-14.00.html">full details</a>
   </div>
 </header>
@@ -57,6 +58,9 @@
           <li>MD5: paste <code>8b844e5e5bb63ed19ef64b8971b400b0</code></li>
           <li>Source link: on the archive page open the 14.00 row, copy its <b>MEGA file link</b> (the row's “Download”) and paste it</li>
         </ul>
+        <p class="note" style="border-left:3px solid var(--good);padding-left:10px">The official 14.00 <b>SYS</b> link, if you'd rather paste it than hunt for it:<br>
+          <code style="word-break:break-all">https://mega.nz/file/0Rg0CZTC#DT9EoUqPQTAN-_xK60GcmDIZpohPQRzEHdPgcoq_Aqc</code>
+          <button class="btn small" data-copy="https://mega.nz/file/0Rg0CZTC#DT9EoUqPQTAN-_xK60GcmDIZpohPQRzEHdPgcoq_Aqc">copy link</button></p>
         <div class="copyrow">
           <code id="md5">8b844e5e5bb63ed19ef64b8971b400b0</code>
           <button class="btn small" data-copy="8b844e5e5bb63ed19ef64b8971b400b0">copy MD5</button>
@@ -85,6 +89,10 @@
           <button class="btn small" data-copy="PS4UPDATE.PUP">copy name</button>
         </div>
         <p class="note">Final path: <code>USB stick / PS4 / UPDATE / PS4UPDATE.PUP</code> — all CAPITAL letters, exactly that name. Eject it properly, then unplug it.</p>
+        <div class="copyrow" style="margin-top:8px">
+          <a class="btn small" href="check.html" style="border-color:rgba(55,214,122,.45);color:#c9f7dd">Before unplugging: check the file is the real one →</a>
+        </div>
+        <p class="note" style="margin-top:4px">That page hashes the file straight off the stick in your browser (nothing uploaded) and tells you ✅ or ❌ in about ten seconds. It cannot see your folder names — check those with your eyes.</p>
       </div>
     </div>
 
@@ -144,6 +152,7 @@
 
   <section class="card warn" style="border-left:4px solid var(--warn)">
     <h2>If it doesn't ask “Update from USB Storage Device”</h2>
+    <p class="muted" style="margin-top:0">First stop: <a href="check.html">check the file on the stick</a> — it rules out the most common cause (a half-downloaded or wrong PUP) in ten seconds.</p>
     <ul class="ins">
       <li>Wrong name or folder: it must be <code>PS4/UPDATE/PS4UPDATE.PUP</code>, capital letters.</li>
       <li>Stick not seen: reformat it as exFAT (or FAT32), single partition, and try another USB port.</li>

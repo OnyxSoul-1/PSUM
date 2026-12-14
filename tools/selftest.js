@@ -5,7 +5,9 @@
 //
 // Run: npm run selftest
 
-process.env.PORT = process.env.PORT || '3210';
+// dedicated port: 3421 is the static-site test's, and a clash here would take the
+// whole suite's exit code down with an unrelated EADDRINUSE
+process.env.PORT = process.env.PORT || '3190';
 
 const fs = require('fs');
 const path = require('path');

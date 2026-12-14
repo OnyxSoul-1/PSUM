@@ -150,7 +150,10 @@ npm run selftest
 ```
 
 `npm run selftest` runs 19 offline checks plus a browser-MD5 parity suite
-(`tools/test-md5.js`: `public/md5.js` against node's crypto on every awkward length, chunking and the RFC vectors).
+(`tools/test-md5.js`: `public/md5.js` against node's crypto on every awkward length, chunking and the RFC vectors),
+15 DOM checks on the USB-stick checker (`tools/test-stick.js`) and 21 on the static Pages copy
+(`tools/test-pages.js` — serves `public/` with no API, loads every page, asserts no script errors and working fallback).
+The last two need jsdom, so they skip themselves when it is absent: `npm i --no-save jsdom && npm run test:stick` (or `test:pages`).
 The rest: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
 resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, MEGA link parsing
 (including the 32-byte-key vs 16-byte-storage trap), local PUP import with hash→catalogue matching, and a real FTP
@@ -166,10 +169,12 @@ src/mega.js       MEGA file/folder resolution (archives mostly serve folders)
 src/psftp.js      GoldHEN FTP client: probe, ls, upload, human error hints
 src/discover.js   LAN scan + ARP/host probing
 src/semver.js     numeric firmware version compare
-public/           UI (index.html, app.css, app.js) — no framework, no build
+public/           UI (index.html, app.css, app.js, check.html) — no framework, no build
 public/host/      bundled WebKitty jailbreak host (AGPL-3.0, see LICENSE.WebKitty)
 tools/cli.js      `psum` CLI
 tools/selftest.js offline test suite
+tools/test-stick.js   DOM test: check.html's four verdicts (jsdom, opt-in)
+tools/test-pages.js   DOM test: every page on the static Pages copy (jsdom, opt-in)
 data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 ```
 
@@ -190,6 +195,12 @@ The jailbreak host under `/host/` is plain files and works there too.
   the site is optional.
 - `/after-update.html` — what happens to games, FPKG apps, saves and the padlock; the Update Blocker gotcha.
 - `/13.52-to-14.00.html` — the longer "should you even do it" answer.
+- `/check.html` — **check the file you already put on the stick.** Pick `F:\PS4\UPDATE\PS4UPDATE.PUP` from the file
+  dialog; the page hashes it *in the browser* (Web Worker, streamed, nothing uploaded, works on Pages with no server)
+  and gives one of four answers: ✅ genuine 14.00 SYS → install it; ⚠ genuine REC → wrong image, don't use it for a
+  normal update; ⚠ right bytes but wrong filename → offers a correctly named copy; ❌ unknown hash → don't put it on the
+  console, with the size/hash of the real file for comparison. It cannot see folder names or drive letters — the page
+  says so and lists the `PS4\UPDATE` check separately.
 
 ## Honest limits
 

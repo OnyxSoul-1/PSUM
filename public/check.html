@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — check the PUP on my USB stick</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  .dropzone { padding: 34px 18px; }
+  .pickrow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
+  .bigname { font-size: 17px; font-weight: 700; letter-spacing: .2px; }
+  .verdict { font-size: 15.5px; }
+  .verdict b { color: #fff; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+  .slot {
+    border: 1px solid var(--line);
+    background: #0b1120;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+  }
+  .slot .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; }
+  .slot .v { font-family: var(--mono); font-size: 13px; word-break: break-all; margin-top: 3px; }
+  .slot.ok { border-color: rgba(55, 214, 122, .45); }
+  .slot.bad { border-color: rgba(255, 92, 122, .45); }
+  .slot.warn { border-color: rgba(255, 184, 77, .45); }
+  .checklist { list-style: none; padding: 0; margin: 10px 0 0; }
+  .checklist li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid rgba(34,48,82,.5); font-size: 14px; }
+  .checklist li:last-child { border-bottom: none; }
+  .tick { flex: 0 0 auto; font-size: 15px; line-height: 1.35; }
+  .tick.ok { color: var(--good); }
+  .tick.bad { color: var(--bad); }
+  .tick.warn { color: var(--warn); }
+  .tick.dim { color: var(--muted); }
+  .steps2 { padding-left: 22px; margin: 8px 0 0; color: #c9d4ec; font-size: 14.5px; }
+  .steps2 li { margin: 6px 0; }
+  .mega { font-size: 30px; font-weight: 800; margin: 2px 0 8px; letter-spacing: -.4px; }
+  .mega.ok { color: var(--good); }
+  .mega.bad { color: var(--bad); }
+  .mega.warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">check the file on my stick<br><small>before touching the console</small></div>
+  </div>
+  <div class="topbar-right">
+    <a class="pill" href="index.html">PSUM home</a>
+    <a class="pill good" href="update.html" style="border-color:rgba(55,214,122,.5);background:rgba(55,214,122,.1);color:#c9f7dd;font-weight:600">▶ update steps</a>
+  </div>
+</header>
+
+<main>
+  <section class="card verdict">
+    <h2 style="margin-top:0">Plug the USB stick in and pick the file — that's the whole job.</h2>
+    <p class="bigok" style="margin-bottom:6px">
+      PSUM reads <code>PS4UPDATE.PUP</code> straight from the stick, hashes it <b>in your browser</b>
+      (nothing is uploaded anywhere, not even to PSUM), and compares it with the real 14.00 hash.
+      You get a straight answer: <b>good to install</b>, or <b>do not put this on your PS4</b>.
+    </p>
+    <p class="muted" style="margin-bottom:0">
+      Your screenshot: <b>F:\PS4\UPDATE\PS4UPDATE.PUP</b> — 491,535 KB. That's 480 MB, exactly the size of the 14.00 SYS update.
+      Let's prove it's the real one.
+    </p>
+    <p class="muted tiny" style="margin-bottom:0;color:#ffd18a">One honest limit: the file dialog only hands the browser the <i>contents</i> of the file — it cannot see
+      <b>which folders on the stick it came from</b>. So this page proves the file is the right one; the <code>PS4\UPDATE\</code>
+      folder check is the short list underneath, done with your own eyes (five seconds).</p>
+  </section>
+
+  <section class="card">
+    <div id="dropzone" class="dropzone">
+      <input type="file" id="filePick" accept=".pup,.PUP,.bin" hidden>
+      <div class="dz-inner">
+        <div class="dz-emoji">🔌</div>
+        <div><b>Drop PS4UPDATE.PUP here</b></div>
+        <div class="pickrow">
+          <button class="btn primary" id="pickBtn">Open the file from my USB stick</button>
+        </div>
+        <div class="muted tiny">Windows will show it as <code>F:\PS4\UPDATE\PS4UPDATE.PUP</code> (or G:, H:… whatever letter the stick got).<br>
+        The file never leaves your PC — the hash is computed on this page.</div>
+      </div>
+    </div>
+    <div class="progress"><div class="bar" id="ckBar"></div></div>
+    <div id="ckOut" class="result hidden"></div>
+  </section>
+
+  <section class="card">
+    <h2>The list Sony's updater actually cares about</h2>
+    <p class="muted" style="margin-bottom:2px">Four things, checked in this order. If all four are green, the stick is done and the console will take it.</p>
+    <ul class="checklist">
+      <li><span class="tick dim" id="t1">•</span><span><b>Right file.</b> Hash matches the archive's 14.00 SYS md5 <code>8b844e5e5bb63ed19ef64b8971b400b0</code> — proves it is complete and genuine, not a half-download and not a REC PUP.</span></li>
+      <li><span class="tick dim" id="t2">•</span><span><b>Right name.</b> The file on the stick must be called exactly <code>PS4UPDATE.PUP</code> — not <code>PS4UPDATE.PUP.PUP</code>, not <code>PS4UPDATE(1).PUP</code>.</span></li>
+      <li><span class="tick dim" id="t3">•</span><span><b>Right folders.</b> <code>PS4\UPDATE\</code> in capitals, directly at the root of the stick — <code>F:\PS4\UPDATE\PS4UPDATE.PUP</code>, nothing in between.</span></li>
+      <li><span class="tick dim" id="t4">•</span><span><b>Right stick.</b> FAT32 or exFAT, one partition, and you know which drive letter it is (F: in your screenshot).</span></li>
+    </ul>
+    <p class="muted tiny" style="margin-bottom:0">The first one is the only one a computer can check for you — that's what the box above does. The other three you verify with your own eyes.</p>
+  </section>
+
+  <section class="card">
+    <h2>After it says ✅ — the next three minutes</h2>
+    <ol class="steps2">
+      <li>Safely eject the stick (right-click the drive → <b>Eject</b>), then unplug it from the PC.</li>
+      <li>Take any disc out of the PS4, plug the stick in, and go to <b>Settings → System Software Update</b> → <b>Update from USB Storage Device</b>.</li>
+      <li>Accept it and let it run. <b>Do not</b> power off, unplug the stick or touch the console while it says “updating”. 5–15 minutes.</li>
+    </ol>
+    <p class="muted tiny" style="margin-bottom:0">It restarts on 14.00, keeps every game, save and FPKG, and loses the jailbreak — normal, one visit to the host page brings it back.</p>
+  </section>
+
+  <section class="card warn" style="border-left:4px solid var(--warn)">
+    <h2>Windows lying to you: “it's already named PS4UPDATE.PUP”</h2>
+    <p style="margin-bottom:6px">Explorer hides file extensions by default. So a file that shows as <code>PS4UPDATE.PUP</code> can really be <code>PS4UPDATE.PUP.PUP</code>,
+    and the PS4 says “no update file found” while you stare at a file that looks perfect.</p>
+    <p class="muted" style="margin-bottom:0">Fix in 5 seconds: in Explorer open <b>View → Show → File name extensions</b>. The name must end in exactly one <code>.PUP</code>.
+    Double-check the same for the folders: <code>PS4</code> and <code>UPDATE</code> both in capitals — a file dropped in <code>F:\ps4\Update\</code> is invisible to the console.</p>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="fwdata.js"></script>
+<script src="md5.js"></script>
+<script src="check.js"></script>
+</body>
+</html>
