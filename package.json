@@ -5,10 +5,12 @@
   "type": "commonjs",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "selftest": "node tools/selftest.js",
-    "cli": "node tools/cli.js"
+    "selftest": "node tools/test-md5.js && node tools/selftest.js",
+    "cli": "node tools/cli.js",
+    "static": "node tools/build-static.js",
+    "prestart": "node tools/build-static.js",
+    "start": "node src/index.js"
   },
   "keywords": [
     "ps4",

@@ -13,8 +13,15 @@ const state = {
   files: [],
 };
 
-/* ─────────────── helpers ─────────────── */
-async function api(path, opts) {
+/* ─────────────── static (GitHub Pages / file://) fallback ───────────────
+   When there is no PSUM server, the dashboard still has to be readable: the
+   firmware list, the jailbreak verdicts and the "check my console" box all work
+   from a pre-generated snapshot (public/fwdata.js). Actions that need a server
+   (downloads, LAN scan, FTP, import) say so instead of failing silently. */
+let STATIC_MODE = false;
+
+/** Live API call. Throws on network failure or non-2xx. */
+async function apiRaw(path, opts) {
   const res = await fetch(path, {
     headers: { 'content-type': 'application/json' },
     ...opts,
@@ -30,9 +37,113 @@ async function api(path, opts) {
   if (!res.ok) {
     const err = new Error(data.error || `HTTP ${res.status}`);
     err.data = data;
+    err.status = res.status;
     throw err;
   }
   return data;
+}
+
+function staticSnapshot() {
+  return (typeof window !== 'undefined' && window.PSUM_STATIC) || null;
+}
+
+function staticFirmwares(query, onlyJb) {
+  const snap = staticSnapshot();
+  if (!snap) return [];
+  const norm = (v) => {
+    const m = String(v || '').trim().match(/^(\d+)(?:\.(\d+))?$/);
+    if (!m) return String(v || '').trim();
+    const major = String(parseInt(m[1], 10));
+    return m[2] === undefined ? `${major}.00` : `${major}.${m[2].padStart(2, '0')}`;
+  };
+  let list = snap.firmwares.map((f) => ({
+    ...f,
+    status: 'archived',
+    jailbreakInfo: f.jailbreak
+      ? { ok: true, chain: f.chain, goldhen: f.goldhen, max: snap.kb.jailbreakMax, note: f.note || '' }
+      : { ok: false, max: snap.kb.jailbreakMax, reason: `No public exploit. Stay on ${snap.kb.jailbreakMax} or lower.` },
+  }));
+  const q = String(query || '').trim().toLowerCase();
+  if (q) {
+    const nq = norm(q);
+    list = list.filter((f) => f.version.includes(q) || f.version.includes(nq) || (f.chain || '').toLowerCase().includes(q));
+  }
+  if (onlyJb) list = list.filter((f) => f.jailbreak);
+  return list;
+}
+
+function staticMeta() {
+  const snap = staticSnapshot();
+  return {
+    updated: snap && snap.updated,
+    sources: (snap && snap.sources) || {},
+    psn: {},
+    latestFromPsn: null,
+    jailbreakMax: (snap && snap.kb && snap.kb.jailbreakMax) || '14.02',
+    lanUrls: [],
+    downloadDir: './downloads',
+    hostUrl: 'host/',
+    staticMode: true,
+  };
+}
+
+/** API call that degrades to the bundled snapshot when there is no server. */
+async function api(path, opts) {
+  if (STATIC_MODE) return staticAnswer(path, opts);
+  try {
+    return await apiRaw(path, opts);
+  } catch (e) {
+    const offline = !e.status || e.status === 404 || e.status === 405;
+    if (!offline || !staticSnapshot()) throw e;
+    enterStaticMode();
+    return staticAnswer(path, opts);
+  }
+}
+
+function enterStaticMode() {
+  if (STATIC_MODE) return;
+  STATIC_MODE = true;
+  const el = document.createElement('div');
+  el.className = 'staticbar';
+  el.innerHTML =
+    '👀 <b>Static preview</b> — this page is being served as plain files (GitHub Pages), so there is no PSUM server behind it. ' +
+    'The firmware list and jailbreak answers are real; downloads, LAN scan, FTP and file import need ' +
+    '<code>npm start</code> on your own machine. ' +
+    '<a href="https://github.com/OnyxSoul-1/PSUM#quick-start">How to run it →</a>';
+  document.body.insertBefore(el, document.body.firstChild);
+}
+
+function staticAnswer(path, opts) {
+  const [pathname, qs] = String(path).split('?');
+  const params = new URLSearchParams(qs || '');
+  if (pathname === '/api/meta') return staticMeta();
+  if (pathname === '/api/firmwares') {
+    return { latestFromPsn: null, count: 0, firmwares: staticFirmwares(params.get('q'), params.get('jailbreak') === '1') };
+  }
+  const m = pathname.match(/^\/api\/firmwares\/([^/]+)$/);
+  if (m) {
+    const fw = staticFirmwares('').find((f) => f.version === decodeURIComponent(m[1]) || f.version === String(decodeURIComponent(m[1])).padStart(4, '0'));
+    if (!fw) throw new Error(`No firmware "${decodeURIComponent(m[1])}"`);
+    return fw;
+  }
+  const w = pathname.match(/^\/api\/firmwares\/([^/]+)\/where$/);
+  if (w) {
+    const v = decodeURIComponent(w[1]);
+    const snap = staticSnapshot();
+    return {
+      version: v,
+      md5: null,
+      recMd5: null,
+      sources: [
+        { kind: 'archive', label: 'Darthsternie firmware archive', note: 'Full archive with MEGA mirrors.', page: (snap && snap.sources.archive) || 'https://darthsternie.net/ps4-firmwares/' },
+        { kind: 'archive', label: 'DKS firmware list', note: 'Retail / recovery / testkit lists with MD5 hashes.', page: 'https://darksoftware.xyz/PS4/FWlist' },
+      ],
+    };
+  }
+  if (pathname === '/api/downloads' || pathname === '/api/downloads/jobs') {
+    return pathname.endsWith('/jobs') ? { jobs: [] } : { files: [], jobs: [] };
+  }
+  throw new Error('This action needs the PSUM server (run npm start). The static preview cannot do it.');
 }
 
 function toast(msg, kind) {
@@ -95,11 +206,16 @@ async function boot() {
     $('#jbPill').innerHTML = `jailbreak ≤ <b>${esc(meta.jailbreakMax)}</b>`;
 
     const lan = (meta.lanUrls || [])[0];
-    const hostUrl = lan ? `${lan.url}/host/` : `${location.origin}/host/`;
+    const base = location.pathname.replace(/[^/]*$/, '');
+    const hostUrl = lan ? `${lan.url}/host/` : `${location.origin}${base}host/`;
     state.hostUrl = hostUrl;
     $('#lanPill').innerHTML = `host: <b>${esc(lan ? lan.ip : location.hostname)}</b>`;
     $('#hostUrl').textContent = hostUrl;
-    $('#openHost').href = '/host/';
+    $('#openHost').href = 'host/';
+    if (meta.staticMode) {
+      $('#psnPill').innerHTML = 'psn: <b>run locally</b>';
+      $('#lanPill').innerHTML = 'host: <b>needs npm start</b>';
+    }
 
     $('#adviceLine').innerHTML = state.latest
       ? `Sony currently serves <b>${esc(state.latest)}</b>. Public jailbreaks stop at <b>${esc(meta.jailbreakMax)}</b>. ` +
@@ -156,7 +272,7 @@ async function loadFirmwares() {
         <td class="ver">${esc(f.version)}</td>
         <td>${statusBadge}</td>
         <td>${jbBadge}</td>
-        <td>${f.chain ? esc(f.chain) : '<span class="muted">—</span>'}</td>
+        <td${f.guide ? ` title="${esc(f.guide)}"` : ''}>${f.chain ? esc(f.chain) : '<span class="muted">—</span>'}</td>
         <td class="md5">${md5}</td>
         <td><button class="btn small" data-pick="${esc(f.version)}">use</button></td>
       </tr>`;
@@ -197,18 +313,289 @@ async function checkCurrent() {
       if (info.chain) lines.push(`Chain: ${esc(info.chain)}`);
       if (info.goldhen) lines.push(`GoldHEN: ${esc(info.goldhen)}`);
       lines.push(`Highest jailbreakable right now: ${esc(info.max)} — do not update past it.`);
-      if (fw.version === state.latest) lines.push(`You are on the newest PSN firmware. Turn on Update Blocker immediately.`);
-      else lines.push(`You are behind the newest PSN firmware (${esc(state.latest || '?')}). Staying put is safer than updating.`);
+      if (state.latest && fw.version === state.latest) lines.push(`You are on the newest PSN firmware. Turn on Update Blocker immediately.`);
+      else if (state.latest) lines.push(`You are behind the newest PSN firmware (${esc(state.latest)}). Staying put is safer than updating.`);
+      else lines.push(`${esc(info.max)} is the ceiling. Staying put is safer than updating.`);
     } else {
       lines.push(esc(info.reason));
       lines.push(`Highest jailbreakable: ${esc(info.max)}. A PS4 cannot be downgraded, so this console needs a newer exploit before it can run homebrew.`);
     }
+    if (fw.guide) lines.push('', `<span class="muted">${esc(fw.guide)}</span>`);
     out.innerHTML = lines.join('<br>');
     out.classList.add(info.ok ? 'good' : 'bad');
   } catch (e) {
     out.textContent = e.message;
     out.classList.add('bad');
   }
+}
+
+/* ─────────────── local PUP import ─────────────── */
+function impVer() {
+  return $('#impVer').value.trim();
+}
+function impKind() {
+  return $('#impKind').value;
+}
+
+/* ── pick files: works with or without a server ──
+   1. hash the file locally (Web Worker, streaming) — proves it is the right PUP,
+      live, with no upload and no network at all
+   2. if a PSUM server is there, also upload it so it lands in ./downloads
+   3. if there isn't, offer the file back as a download named PS4UPDATE.PUP,
+      ready to drop on the USB stick */
+function verifyInBrowser(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker('verify-worker.js');
+    } catch (e) {
+      return reject(new Error('this browser blocks web workers'));
+    }
+    worker.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.type === 'progress') onProgress(m.bytes);
+      else if (m.type === 'done') {
+        worker.terminate();
+        resolve({ md5: m.md5, bytes: m.bytes });
+      } else if (m.type === 'error') {
+        worker.terminate();
+        reject(new Error(m.message));
+      }
+    };
+    worker.onerror = (err) => {
+      worker.terminate();
+      reject(new Error((err && err.message) || 'worker failed'));
+    };
+    worker.postMessage({ type: 'verify', file });
+  });
+}
+
+function catalogueMatch(md5) {
+  const snap = staticSnapshot();
+  if (!snap) return null;
+  const h = String(md5 || '').toLowerCase();
+  for (const f of snap.firmwares) {
+    if (f.sysMd5 && f.sysMd5.toLowerCase() === h) return { version: f.version, kind: 'sys', fw: f };
+    if (f.recMd5 && f.recMd5.toLowerCase() === h) return { version: f.version, kind: 'rec', fw: f };
+  }
+  return null;
+}
+
+async function uploadFile(file) {
+  const out = $('#impOut');
+  const bar = $('#impBar');
+  if (!file) return;
+  out.classList.remove('hidden');
+  out.className = 'result';
+  bar.className = 'bar';
+  bar.style.width = '0%';
+
+  const wantsVersion = impVer();
+  out.innerHTML = `Reading <b>${esc(file.name)}</b> (${humanSize(file.size)}) in your browser…<br><span class="muted tiny">The file is not uploaded for this step — the hash is computed locally.</span>`;
+
+  let local = null;
+  try {
+    local = await verifyInBrowser(file, (bytes) => {
+      const pct = file.size ? (bytes / file.size) * 100 : 0;
+      bar.style.width = `${pct}%`;
+      out.innerHTML = `Hashing <b>${esc(file.name)}</b> — ${humanSize(bytes)} / ${humanSize(file.size)} (${pct.toFixed(0)}%)…`;
+    });
+  } catch (e) {
+    // no worker support (old browser, file://): fall through and let the server hash it
+    local = null;
+    out.innerHTML = `Could not hash the file locally (${esc(e.message)}). Trying the server path…`;
+  }
+
+  if (local) {
+    const match = catalogueMatch(local.md5);
+    const claimed = wantsVersion ? staticFirmwares('').find((f) => f.version === String(wantsVersion)) : null;
+    const expected = match ? (match.kind === 'rec' ? match.fw.recMd5 : match.fw.sysMd5) : claimed ? (impKind() === 'rec' ? claimed.recMd5 : claimed.sysMd5) : null;
+    const matches = expected ? expected.toLowerCase() === local.md5 : null;
+
+    const lines = [];
+    lines.push(`<b>${esc(file.name)}</b> · ${humanSize(local.bytes)}`);
+    lines.push(`md5 <code>${esc(local.md5)}</code>`);
+    if (match) {
+      lines.push(`✅ <b>This is the real ${esc(match.version)} ${match.kind.toUpperCase()} PUP.</b> The hash matches the archive exactly, so the file is complete and genuine.`);
+    } else if (matches === false) {
+      lines.push(`❌ <b>Not ${esc(claimed ? claimed.version : wantsVersion)} ${impKind().toUpperCase()}.</b> That version's md5 is <code>${esc(expected)}</code>. This file is either a different version, a partial/corrupt download, or not a PS4 PUP.`);
+      const guess = catalogueMatch(local.md5);
+      if (guess) lines.push(`It <i>does</i> match ${esc(guess.version)} ${guess.kind.toUpperCase()}.`);
+    } else {
+      lines.push('⚠ No catalogue hash to compare against, so treat it as unverified. Cross-check it on the archive page before flashing.');
+    }
+    out.className = `result ${match ? 'good' : matches === false ? 'bad' : ''}`;
+    bar.className = `bar ${match ? 'good' : matches === false ? 'bad' : ''}`;
+    bar.style.width = '100%';
+    out.innerHTML = lines.join('<br>');
+
+    if (!match && matches === false) {
+      toast('That file is not the PUP you asked for — see the md5', 'bad');
+      return;
+    }
+
+    if (STATIC_MODE) {
+      const dl = document.createElement('div');
+      dl.style.marginTop = '10px';
+      const a = document.createElement('a');
+      a.className = 'btn small';
+      a.href = URL.createObjectURL(file);
+      a.download = 'PS4UPDATE.PUP';
+      a.textContent = 'save it back as PS4UPDATE.PUP';
+      dl.appendChild(a);
+      const hint = document.createElement('div');
+      hint.className = 'muted tiny';
+      hint.style.marginTop = '8px';
+      hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy that file to the stick as <code>PS4/UPDATE/PS4UPDATE.PUP</code>. To have PSUM store and deliver it for you, run <code>npm start</code>.';
+      dl.appendChild(hint);
+      out.appendChild(dl);
+      toast('Verified in your browser — genuine PUP', 'good');
+      return;
+    }
+
+    // keep the verdict visible while the upload runs in the same panel
+    const verdict = out.innerHTML;
+    await serverImport(file, out, bar, verdict);
+    return;
+  }
+
+  await serverImport(file, out, bar);
+}
+
+// test hook: the jsdom suite needs to drive this directly
+if (typeof window !== 'undefined') window.__testUpload = (f) => uploadFile(f);
+
+async function serverImport(file, out, bar, keepHtml) {
+  const qs = new URLSearchParams({ kind: impKind() });
+  if (impVer()) qs.set('version', impVer());
+  bar.className = 'bar';
+  bar.style.width = '0%';
+  const prefix = keepHtml ? `${keepHtml}<br><span class="muted tiny">Now uploading it to PSUM so it lands in ./downloads…</span>` : '';
+  out.innerHTML = `${prefix}<br><span class="muted tiny">Uploading ${esc(file.name)} (${humanSize(file.size)})…</span>`;
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `/api/import?${qs.toString()}`);
+  xhr.setRequestHeader('x-filename', file.name);
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const pct = (e.loaded / e.total) * 100;
+    bar.style.width = `${pct}%`;
+    out.innerHTML = `${prefix}<br><span class="muted tiny">Uploading ${esc(file.name)} — ${humanSize(e.loaded)} / ${humanSize(e.total)} (${pct.toFixed(0)}%)</span>`;
+  };
+  xhr.onload = () => {
+    let data = {};
+    try {
+      data = JSON.parse(xhr.responseText || '{}');
+    } catch {}
+    bar.style.width = '100%';
+    if (xhr.status >= 200 && xhr.status < 300) {
+      showImportResult(data, prefix);
+      refreshFiles();
+      refreshJobs();
+    } else {
+      bar.className = 'bar bad';
+      out.className = 'result bad';
+      if (xhr.status === 404 || xhr.status === 405) {
+        out.innerHTML = 'This page is running without the PSUM server, so it cannot store files. The local hash check above still works — or run <code>npm start</code>.';
+        enterStaticMode();
+      } else {
+        out.textContent = data.error || `Upload failed (HTTP ${xhr.status})`;
+      }
+    }
+  };
+  xhr.onerror = () => {
+    bar.className = 'bar bad';
+    out.className = 'result bad';
+    out.textContent = 'Upload failed — connection dropped. Large files on flaky Wi-Fi do that; try a cable, or use the USB-stick path.';
+  };
+  xhr.send(file);
+}
+
+function showImportResult(d, keepHtml) {
+  const out = $('#impOut');
+  const bar = $('#impBar');
+  const good = d.ok === true;
+  out.classList.remove('hidden');
+  out.className = `result ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
+  bar.className = `bar ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
+  bar.style.width = '100%';
+
+  const lines = [];
+  if (d.version) {
+    lines.push(`<b>Detected: ${esc(d.version)} ${esc((d.kind || 'sys').toUpperCase())}</b> ${d.inferredFromHash ? '<span class="badge ok">matched by hash</span>' : d.verified === true ? '<span class="badge ok">md5 verified</span>' : d.verified === false ? '<span class="badge no">md5 mismatch</span>' : '<span class="badge warn">unverified</span>'}`);
+  } else {
+    lines.push('<b>Version not recognised</b> <span class="badge warn">unverified</span>');
+  }
+  lines.push(`saved as <code>${esc(d.name)}</code> · ${esc(d.sizeHuman)} · md5 <code>${esc(d.md5)}</code>`);
+  if (d.expectedMd5 && d.verified === false) lines.push(`catalogue md5 for that version: <code>${esc(d.expectedMd5)}</code>`);
+  if (d.warnings && d.warnings.length) {
+    lines.push('');
+    d.warnings.forEach((w) => lines.push(`⚠ ${esc(w)}`));
+  }
+  lines.push('');
+  lines.push(good ? '✅ Good file. Next: <b>Deliver to PS4</b> tab (USB, FTP) — or go straight to Settings → System Software Update.' : 'Do not flash that file as-is.');
+  const html = lines.join('<br>');
+  out.innerHTML = keepHtml ? `${keepHtml}<hr style="border:none;border-top:1px solid #223052;margin:12px 0">${html}` : html;
+  toast(good ? 'PUP imported and verified' : 'PUP imported, but look at the warnings', good ? 'good' : 'bad');
+}
+
+async function importPath() {
+  if (STATIC_MODE) {
+    toast('Reading a path only works on the machine running PSUM. Use “choose file” here — it verifies in your browser.', 'bad');
+    return;
+  }
+  const p = $('#impPath').value.trim();
+  const out = $('#impOut');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  if (!p) return toast('Type a path first, e.g. /home/me/PS4UPDATE.PUP', 'bad');
+  out.textContent = 'Hashing that file…';
+  try {
+    const d = await api('/api/import/path', { method: 'POST', body: { path: p, version: impVer() || undefined, kind: impKind() } });
+    $('#impBar').className = 'bar good';
+    $('#impBar').style.width = '100%';
+    showImportResult(d);
+    refreshFiles();
+    refreshJobs();
+  } catch (e) {
+    out.className = 'result bad';
+    out.textContent = e.message;
+  }
+}
+
+function wireImport() {
+  const dz = $('#dropzone');
+  const pick = $('#filePick');
+  $('#pickBtn').addEventListener('click', () => pick.click());
+  dz.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    pick.click();
+  });
+  pick.addEventListener('change', () => {
+    if (pick.files && pick.files[0]) uploadFile(pick.files[0]);
+    pick.value = '';
+  });
+  ['dragenter', 'dragover'].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.add('over');
+    })
+  );
+  ['dragleave', 'drop'].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.remove('over');
+    })
+  );
+  dz.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) uploadFile(f);
+  });
+  $('#impPathBtn').addEventListener('click', importPath);
+  $('#impPath').addEventListener('keydown', (e) => e.key === 'Enter' && importPath());
+  // name the tab after what people actually want
+  const firstTab = document.querySelector('.tab[data-tab="get"]');
+  if (firstTab) firstTab.textContent = '2 · Add / download PUP';
 }
 
 /* ─────────────── downloads ─────────────── */
@@ -219,6 +606,7 @@ $('#dlRefresh').addEventListener('click', () => {
 });
 
 $('#dlWhere').addEventListener('click', async () => {
+  if (needsServer('Looking up sources')) return;
   const version = $('#dlVer').value.trim();
   const out = $('#dlWhereOut');
   out.classList.remove('hidden');
@@ -244,7 +632,14 @@ $('#dlWhere').addEventListener('click', async () => {
   }
 });
 
+function needsServer(what) {
+  if (!STATIC_MODE) return false;
+  toast(`${what} needs the PSUM server — run \`npm start\` on your PC, then open http://localhost:3000`, 'bad');
+  return true;
+}
+
 async function startDownload() {
+  if (needsServer('Downloading')) return;
   const version = $('#dlVer').value.trim();
   const kind = $('#dlKind').value;
   const md5 = $('#dlMd5').value.trim();
@@ -383,7 +778,9 @@ function renderFileSelect() {
   const sel = $('#upFile');
   const files = state.files.map((f) => f.name);
   const current = sel.value;
-  sel.innerHTML = files.length ? files.map((n) => `<option>${esc(n)}</option>`).join('') : '<option value="">(no files yet)</option>';
+  sel.innerHTML = files.length
+    ? files.map((n) => `<option>${esc(n)}</option>`).join('')
+    : `<option value="">${STATIC_MODE ? '(needs the local server)' : '(no files yet)'}</option>`;
   if (files.includes(current)) sel.value = current;
 }
 
@@ -415,6 +812,7 @@ function ftpBody() {
 }
 
 $('#ftpScan').addEventListener('click', async () => {
+  if (needsServer('Scanning the network')) return;
   const out = $('#scanOut');
   out.classList.remove('hidden');
   out.className = 'result';
@@ -450,6 +848,7 @@ $('#ftpScan').addEventListener('click', async () => {
 });
 
 $('#ftpProbe').addEventListener('click', async () => {
+  if (needsServer('Testing the console')) return;
   const out = $('#probeOut');
   out.classList.remove('hidden');
   out.className = 'result';
@@ -465,6 +864,7 @@ $('#ftpProbe').addEventListener('click', async () => {
 });
 
 $('#upGo').addEventListener('click', async () => {
+  if (needsServer('Uploading to the console')) return;
   const file = $('#upFile').value;
   const out = $('#upOut');
   out.classList.remove('hidden');
@@ -509,6 +909,8 @@ $('#upGo').addEventListener('click', async () => {
 });
 
 /* ─────────────── host tab ─────────────── */
+wireImport();
+
 $('#copyHost').addEventListener('click', async () => {
   const url = state.hostUrl || `${location.origin}/host/`;
   try {

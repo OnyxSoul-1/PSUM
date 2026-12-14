@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PSUM — PS4 Update Manager</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div class="bg-glow"></div>
@@ -15,6 +15,7 @@
     <div class="tagline">PS4 Update Manager<br><small>find · verify · deliver</small></div>
   </div>
   <div class="topbar-right">
+    <a class="pill good" href="update.html" style="border-color:rgba(55,214,122,.5);background:rgba(55,214,122,.1);color:#c9f7dd;font-weight:600">▶ Update my PS4: simple steps</a>
     <div class="pill" id="psnPill" title="Newest firmware on Sony's servers">psn: <b>—</b></div>
     <div class="pill" id="jbPill" title="Highest publicly jailbreakable firmware">jailbreak ≤ <b>—</b></div>
     <div class="pill good" id="lanPill" title="Use this address in the PS4 browser">host: <b>—</b></div>
@@ -32,6 +33,16 @@
 <main>
   <!-- ══════════ FIND ══════════ -->
   <section id="tab-find" class="tabpane active">
+    <div class="card verdict" style="border-left:4px solid var(--good);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0 0 4px">Already jailbroken and eyeing a newer firmware?</h2>
+        <p class="muted" style="margin:0">Read the five-minute honest answer before you burn a one-way door — including “does it wipe my data” and “do I install anything on the PS4”.</p>
+      </div>
+      <div class="row tight">
+        <a class="btn primary" href="update.html">Show me the simple steps</a>
+        <a class="btn ghost" href="13.52-to-14.00.html">full details</a>
+      </div>
+    </div>
     <div class="grid2">
       <div class="card">
         <h2>Your console</h2>
@@ -72,6 +83,55 @@
 
   <!-- ══════════ GET ══════════ -->
   <section id="tab-get" class="tabpane">
+    <div class="card" style="border-color:#2f4a7a;background:linear-gradient(180deg,#111c33,#0e1424)">
+      <h2>Add a PUP you already have <span class="badge ok" style="font-size:11px;vertical-align:middle">best path</span></h2>
+      <p class="muted">Already got <code>PS4UPDATE.PUP</code> on a laptop, phone, USB stick or in your Downloads folder? Drop it here instead of
+      fighting MEGA. PSUM hashes it, tells you <b>which firmware it really is</b>, and files it in <code>./downloads</code> ready to deliver.</p>
+
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="filePick" accept=".pup,.PUP,.bin" hidden>
+        <div class="dz-inner">
+          <div class="dz-emoji">⬆</div>
+          <div><b>Drop PS4UPDATE.PUP here</b> <span class="muted">or</span> <button class="btn small" id="pickBtn">choose file</button></div>
+          <div class="muted tiny">from this PC · a USB stick plugged in · your phone (open PSUM in the phone browser and pick the file)</div>
+          <div class="muted tiny" style="color:#8fb0ff">The file is hashed right here in your browser first, so even this static preview can tell you whether it is the real PUP.</div>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:12px">
+        <label>Version <span class="muted tiny">(leave empty = read from the hash)</span>
+          <input id="impVer" list="verList" placeholder="e.g. 14.00">
+        </label>
+        <label>Type
+          <select id="impKind">
+            <option value="sys">SYS — update</option>
+            <option value="rec">REC — recovery</option>
+          </select>
+        </label>
+        <label>Or a path on this computer
+          <div class="row tight" style="margin-top:4px">
+            <input id="impPath" placeholder="/home/me/PS4UPDATE.PUP or D:\PS4UPDATE.PUP" style="flex:1">
+            <button class="btn small" id="impPathBtn">use</button>
+          </div>
+        </label>
+      </div>
+
+      <div class="progress" style="margin-top:12px"><div class="bar" id="impBar"></div></div>
+      <div id="impOut" class="result hidden"></div>
+
+      <details style="margin-top:12px">
+        <summary class="muted tiny" style="cursor:pointer">From the terminal / another device</summary>
+        <div class="result" style="margin-top:8px">
+<code># this computer, file as-is
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"</code>
+
+<code># from your phone (same Wi-Fi), any upload app or browser
+http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
+</code>
+        </div>
+      </details>
+    </div>
+
     <div class="card">
       <h2>Download a PUP</h2>
       <p class="muted">PSUM downloads the console update file (<code>PS4UPDATE.PUP</code>) into <code>./downloads</code>, resumes broken downloads, and checks the MD5 against the archive before telling you it's safe.</p>
@@ -141,6 +201,11 @@
       </div>
       <div class="progress"><div class="bar" id="upBar"></div></div>
       <div id="upOut" class="result hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>The easiest path is not this tab</h2>
+      <p class="muted">If you have a USB stick, skip FTP entirely: <a href="update.html">update.html</a> walks the whole thing in four steps — download in PSUM, copy to <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then Sony's own updater does the install. FTP here is only a shortcut for people without a stick.</p>
     </div>
 
     <div class="card danger">
@@ -217,6 +282,7 @@
 </main>
 
 <div id="toast" class="toast"></div>
-<script src="/app.js"></script>
+<script src="fwdata.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

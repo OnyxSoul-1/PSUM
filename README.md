@@ -53,7 +53,26 @@ Requirements: Node **20+**. No build step. Downloads go to `./downloads` (ignore
 which exploit chain, which GoldHEN build, and the one rule that matters — *do not update past the jailbreak ceiling*
 (today: **14.02**). The table lists every archive firmware with MD5, size, status and chain.
 
-**2 · Download PUP** — paste a source link (a MEGA file **or folder** link, or a direct `http(s)` URL), pick SYS
+**2 · Add or download PUP** — the top card is for a file you **already have**: drop it in the browser (PC,
+laptop, phone — any device on your network), or point PSUM at a path on the machine (`/home/me/PS4UPDATE.PUP`,
+`D:\PS4UPDATE.PUP`). PSUM hashes it, tells you **which firmware it really is** (matching the hash against the
+catalogue, SYS or REC), warns about partial/oversized/wrong files, and files it in `./downloads` under a clean name.
+This is the fastest route when MEGA is blocked by your ISP.
+
+Picking a file always **hashes it in the browser first** (`public/md5.js` in a Web Worker, streaming — a 1 GB PUP never
+loads into memory and never touches the network), then matches the hash against the catalogue to say *"this is the real
+14.00 SYS PUP"* or *"not that version"*. With a server running it also stores the file in `./downloads`; without one
+(GitHub Pages) it still verifies and offers the file back as `PS4UPDATE.PUP` for the USB stick.
+
+Raw-upload equivalent for terminals:
+
+```bash
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"
+curl -X POST http://localhost:3000/api/import/path -H 'content-type: application/json' \
+     -d '{"path":"/home/me/PS4UPDATE.PUP","version":"14.00"}'
+```
+
+Below that, **Download PUP** — paste a source link (a MEGA file **or folder** link, or a direct `http(s)` URL), pick SYS
 (update, keeps games) or REC (recovery/reinstall), and PSUM downloads with resume, live progress, and an MD5 check
 against the catalogue. A mismatch is called out loudly and the file is marked **do not flash**.
 
@@ -94,6 +113,7 @@ psum info 11.00      # status, chain, MD5
 psum get 11.00 --link https://mega.nz/file/xxxx#yyyy --md5 c2a602174f6b1d8ef599640cd276924a
 psum files           # what's in ./downloads
 psum md5 downloads/PS4UPDATE_11.00_SYS.PUP
+psum import ~/Downloads/PS4UPDATE.PUP --version 14.00   # take a PUP you already have
 psum scan            # find PS4s on the LAN
 psum probe --host 192.168.1.50
 psum send downloads/PS4UPDATE_11.00_SYS.PUP --host 192.168.1.50
@@ -108,6 +128,9 @@ psum hosts           # URLs to open on the console
 | GET | `/api/firmwares/:version` | one firmware, jailbreak verdict |
 | GET | `/api/firmwares/:version/where` | legal sources + MD5 for that version |
 | GET | `/api/safety/:version` | warnings, downgrade rules, recommended action |
+| POST | `/api/import` | raw or multipart PUP upload; `?version=&kind=` → hash, verify, file it |
+| POST | `/api/import/path` | `{path, version, kind}` — file already on this machine |
+| POST | `/api/import/check` | `{path}` or `{md5}` → which firmware it is |
 | POST | `/api/downloads` | `{version, kind, md5, source:{type,link}}` → job |
 | GET | `/api/downloads/jobs?id=` | progress / verification state |
 | DELETE | `/api/downloads/jobs/:id` | cancel |
@@ -126,9 +149,12 @@ psum hosts           # URLs to open on the console
 npm run selftest
 ```
 
-12 offline checks: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
-resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, and a real FTP round-trip
-against a throwaway in-process FTP server (probe, upload, byte-for-byte compare, `ECONNREFUSED` hint).
+`npm run selftest` runs 19 offline checks plus a browser-MD5 parity suite
+(`tools/test-md5.js`: `public/md5.js` against node's crypto on every awkward length, chunking and the RFC vectors).
+The rest: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
+resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, MEGA link parsing
+(including the 32-byte-key vs 16-byte-storage trap), local PUP import with hash→catalogue matching, and a real FTP
+round-trip against a throwaway in-process FTP server (probe, upload, byte-for-byte compare, `ECONNREFUSED` hint).
 
 ## Project layout
 
@@ -146,6 +172,24 @@ tools/cli.js      `psum` CLI
 tools/selftest.js offline test suite
 data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 ```
+
+## Live vs static
+
+`npm start` serves the full app: real PSN lookups, downloads, LAN scan, FTP, file import.
+
+`public/` is also a working **static** copy. GitHub Pages is wired to this branch, so
+<https://onyxsoul-1.github.io/PSUM/> (root, `index.html` → redirect) and
+<https://onyxsoul-1.github.io/PSUM/public/> (the dashboard itself) both open it. There is no server there, so PSUM detects that and switches to a snapshot
+mode: the firmware table, jailbreak verdicts and "check my console" run from `public/fwdata.js` (regenerate with
+`npm run static`), and actions that need the backend say *"run `npm start`"* instead of failing silently.
+The jailbreak host under `/host/` is plain files and works there too.
+
+## Step-by-step pages (bundled with the UI)
+
+- `/update.html` — the simple path: download in PSUM → copy to USB → Sony's updater → re-jailbreak. Everything else on
+  the site is optional.
+- `/after-update.html` — what happens to games, FPKG apps, saves and the padlock; the Update Blocker gotcha.
+- `/13.52-to-14.00.html` — the longer "should you even do it" answer.
 
 ## Honest limits
 

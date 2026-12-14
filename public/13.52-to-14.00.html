@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — 13.52 → 14.00, the easy way</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  .verdict { border-left: 4px solid var(--good); }
+  .warn { border-left: 4px solid var(--warn); }
+  .no { border-left: 4px solid var(--bad); }
+  .big { font-size: 17px; }
+  .checkline { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line); }
+  .checkline:last-child { border-bottom:none; }
+  .checkline .ico { flex: 0 0 auto; font-size: 16px; line-height: 1.4; }
+  .copyrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .copyrow code { font-size: 12.5px; }
+  .stepnum { display:inline-flex; width:24px; height:24px; border-radius:999px; align-items:center; justify-content:center;
+             background: var(--accent); color:#fff; font-weight:700; font-size:13px; margin-right:8px; }
+  h3 { margin: 20px 0 6px; font-size: 14.5px; }
+  .path { border:1px solid var(--line2); border-radius:12px; padding:14px 16px; margin:12px 0; background:#0b1120; }
+  .path h4 { margin:0 0 4px; font-size:14px; }
+  .tag { font-size:11px; text-transform:uppercase; letter-spacing:.6px; border-radius:999px; padding:2px 8px; margin-left:8px; vertical-align:middle; }
+  .tag.ez { background:rgba(55,214,122,.13); color:var(--good); border:1px solid rgba(55,214,122,.4); }
+  .tag.no { background:rgba(255,92,122,.1); color:var(--bad); border:1px solid rgba(255,92,122,.4); }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">13.52 → 14.00<br><small>straight answers, then the easy path</small></div>
+  </div>
+  <div class="topbar-right">
+    <a class="pill good" href="update.html">▶ just show me the steps</a>
+    <a class="pill" href="index.html">← back to PSUM</a>
+  </div>
+</header>
+
+<main>
+  <section class="card verdict">
+    <h2 style="margin-top:0">Short answer: don't do it.</h2>
+    <p class="big">Your 13.52 is jailbroken. 14.00 is jailbroken <em>too</em> — but only through the browser (WebKit) chain,
+    and on 14.00 some homebrew (Apollo, Itemzflow, Orbis Toolbox) is reported to crash or freeze in rest mode. You gain
+    <b>nothing</b> by moving. 13.52 is further from the edge, and if 14.02+ support ever gets shaky, you're the one still
+    standing on a working console.</p>
+    <p class="muted">And no matter which way you go: a PS4 <b>cannot be downgraded</b>. Once you jump to 14.00 there is no
+    coming back to 13.52. So the only decision that matters is: <b>do you need to be on 14.00 at all?</b> If the answer
+    is "no games I own require it" — stay. Turn on Update Blocker and stop thinking about it.</p>
+  </section>
+
+  <section class="card">
+    <h2>If you still want 14.00 — what it costs you</h2>
+    <div class="grid2">
+      <div>
+        <h3>Your data</h3>
+        <div class="checkline"><span class="ico">✅</span><span><b>A normal update (SYS) keeps everything.</b> Games, saves, screenshots, captures, logins — all stay. That's what the small ~480 MB PUP is for.</span></div>
+        <div class="checkline"><span class="ico">⚠️</span><span><b>REC (recovery, ~1 GB) is the format/repair one.</b> Used from Safe Mode's “Initialize PS4” it wipes the drive. Don't pick REC unless you actually want a clean console.</span></div>
+        <div class="checkline"><span class="ico">⚠️</span><span><b>The jailbreak itself is gone after the reboot.</b> You re-run the exploit (tethered, as always) — your installed homebrew .pkg apps stay installed but show a padlock until you re-jailbreak.</span></div>
+        <div class="checkline"><span class="ico">🚫</span><span><b>Going back: impossible.</b> No downgrade, not by USB, not by HDD swap, not by anyone.</span></div>
+      </div>
+      <div>
+        <h3>What you gain</h3>
+        <div class="checkline"><span class="ico">➕</span><span>Games that require firmware &gt; 13.52 can launch.</span></div>
+        <div class="checkline"><span class="ico">➕</span><span>Jailbreak via WebKitty (Slopkit + Afterglow, GoldHEN 2.4b18.13 / 18.14).</span></div>
+        <div class="checkline"><span class="ico">➖</span><span>No BD-JB disc route on 14.00 — browser only.</span></div>
+        <div class="checkline"><span class="ico">➖</span><span>Known rest-mode crashes with some apps on 14.00.</span></div>
+        <div class="checkline"><span class="ico">➖</span><span>You are now one firmware away from 14.02, the current ceiling. 14.04 already has no exploit.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>The three routes, ranked by "easy"</h2>
+
+    <div class="path">
+      <h4>1. Do nothing and stay on 13.52 <span class="tag ez">easiest</span></h4>
+      <p>Jailbreak with the PSUM host → Settings → GoldHEN → turn on <b>Update Blocker</b>. Settings → System → Automatic
+      Downloads → uncheck everything. Done. This is what most people should do.</p>
+    </div>
+
+    <div class="path">
+      <h4>2. Move to 14.00 via USB and Sony's own updater <span class="tag ez">easiest that actually works</span></h4>
+      <p>Download once on your PC, copy to a stick, update from Settings. No PS4 app, no FTP, no data loss. Details below.</p>
+    </div>
+
+    <div class="path">
+      <h4>3. Move with PSUM's FTP upload <span class="tag no">fiddly, not needed</span></h4>
+      <p>PSUM can push the PUP to a jailbroken console over FTP — but the console's updater wants the file on a USB
+      stick. FTP gets the bytes onto the console's disk and nothing more; you'd still finish with a USB stick or Safe
+      Mode. Use route 2.</p>
+    </div>
+
+    <div class="path warn" style="border-left:4px solid var(--warn)">
+      <h4>Do you install “this app” on the PS4? <span class="tag no">no</span></h4>
+      <p><b>There is no PS4 app to install for this.</b> PSUM runs on your PC/phone; the PS4 only needs two things:
+      its <b>browser</b> for the jailbreak host, and its own <b>Settings → System Software Update</b> for the firmware.
+      Anything that offers to “install the new firmware from inside the PS4” is asking GoldHEN's Package Installer to
+      handle a file it does not handle — that one is for <code>.pkg</code> games and homebrew only.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Route 2, step by step (10 minutes)</h2>
+
+    <h3><span class="stepnum">1</span> Get the file on your PC</h3>
+    <p>In PSUM → <b>Download PUP</b>: version <code>14.00</code>, type <b>SYS</b>, MD5 <code>8b844e5e5bb63ed19ef64b8971b400b0</code>.
+    Paste the MEGA <em>file</em> link for 14.00 from the archive page. Let it finish — PSUM verifies the MD5 and will refuse to bless a
+    broken file.</p>
+    <div class="copyrow">
+      <code id="md5line">8b844e5e5bb63ed19ef64b8971b400b0</code>
+      <button class="btn small" data-copy="8b844e5e5bb63ed19ef64b8971b400b0">copy md5</button>
+    </div>
+    <p class="muted tiny" style="margin-top:8px">This is the official 14.00 SYS hash from the archive. If the archive shows a different
+    hash for 14.00 when you look, trust the archive page over this page.</p>
+
+    <h3><span class="stepnum">2</span> Stick it on a USB drive, the boring way</h3>
+    <p>FAT32 or exFAT stick (exFAT is fine for 480 MB), one partition, no hub. On the stick:</p>
+    <div class="copyrow">
+      <code>PS4/UPDATE/PS4UPDATE.PUP</code>
+      <button class="btn small" data-copy="PS4/UPDATE/PS4UPDATE.PUP">copy path</button>
+    </div>
+    <p class="muted tiny" style="margin-top:8px">All caps, exactly that name. Take any disc out of the drive.</p>
+
+    <h3><span class="stepnum">3</span> Update from the console</h3>
+    <p><b>Settings → System Software Update → Update from USB Storage Device</b> → Next → Accept → Update.</p>
+    <p>The console reboots into the installer by itself. Do <b>not</b> power it off, do not pull the stick, do not “optimise”
+    the router while it works. 5–15 minutes and it's done. Your games and saves come with you.</p>
+
+    <h3><span class="stepnum">4</span> Post-update, 60 seconds of hygiene</h3>
+    <p>Re-jailbreak with the PSUM host (PS4 browser → <code id="hostpath">/host/</code>), open
+    <b>Settings → GoldHEN → Update Blocker</b>, and uncheck Settings → System → Automatic Downloads.
+    You are on 14.00 now, and 14.02/14.04 are the enemy.</p>
+  </section>
+
+  <section class="card danger">
+    <h2>Things that will try to hurt you</h2>
+    <div class="checkline"><span class="ico">🚫</span><span><b>“Custom firmware PUP”, “jailbreak firmware”, “unlocked PUP”.</b> All bricks. Sony's installer checks signatures; a modified file simply fails or leaves you with a paperweight.</span></div>
+    <div class="checkline"><span class="ico">🚫</span><span><b>Updating to 14.04 “while you're at it”.</b> 14.04 came out 3 December 2026 and has no public exploit. That is the one update that actually costs you.</span></div>
+    <div class="checkline"><span class="ico">🚫</span><span><b>Installing the PUP through GoldHEN's Package Installer.</b> Wrong tool, wrong file type; it will not install firmware.</span></div>
+    <div class="checkline"><span class="ico">🚫</span><span><b>Turning the console off during install</b> to “retry”. That's how you meet Safe Mode.</span></div>
+    <div class="checkline"><span class="ico">✅</span><span><b>The one safety net:</b> while you're still on 13.52 and jailbroken, keep a <b>USB backup</b> (Settings → System → Backup and Restore) of your saves. Cheap, and it makes your decision reversible in practice, if not in firmware.</span></div>
+  </section>
+
+  <p class="muted tiny" style="text-align:center;margin:26px 0 10px">
+    Details pulled from the PSUM catalogue · jailbreak status per WebKitty's supported list · firmware rule of thumb: stay at or below 14.02
+  </p>
+</main>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'copied'; }
+    catch (e) { b.textContent = b.dataset.copy; }
+    setTimeout(function () { b.textContent = 'copy'; }, 1500);
+  });
+});
+fetch('/api/meta').then(function (r) { return r.json(); }).then(function (m) {
+  var lan = (m.lanUrls || [])[0];
+  if (lan) document.getElementById('hostpath').textContent = lan.url + '/host/';
+}).catch(function () {});
+</script>
+</body>
+</html>

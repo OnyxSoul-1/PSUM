@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — after the update: games, FPKGs, saves</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  .rowline { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); align-items:flex-start; }
+  .rowline:last-child { border-bottom:none; }
+  .ico { flex:0 0 auto; width:30px; text-align:center; font-size:17px; }
+  .rowline b { color:#dbe6ff; }
+  .rowline .then { color:var(--muted); font-size:13px; }
+  .pill2 { display:inline-block; border:1px solid var(--line2); border-radius:999px; padding:1px 9px; font-size:12px; color:var(--muted); margin-right:6px; }
+  ol.steps2 { padding-left:22px; }
+  ol.steps2 li { margin:9px 0; color:#c9d4ec; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">after the update<br><small>games · FPKGs · saves · padlocks</small></div>
+  </div>
+  <div class="topbar-right">
+    <a class="pill good" href="update.html">← update steps</a>
+    <a class="pill" href="index.html">PSUM home</a>
+  </div>
+</header>
+
+<main>
+  <section class="card verdict">
+    <h2 style="margin-top:0">Updating does not delete your games, your FPKGs or your saves.</h2>
+    <p>A system update replaces the OS. It does <b>not</b> initialize the drive. Your installed games, your homebrew
+    <code>.pkg</code> apps, your captures and every save file stay exactly where they are.</p>
+    <p style="margin-bottom:0">What changes is only the <b>jailbreak state</b>: on 14.00 you start un-jailbroken, so fake-signed
+    (FPKG) content shows a <b>padlock</b> and won't start — until you run the exploit again. Then it all works again, same
+    games, same saves, no reinstalling.</p>
+  </section>
+
+  <section class="card">
+    <h2>What happens to what</h2>
+    <div class="rowline"><div class="ico">💾</div><div><b>Saves</b> — untouched. They live in the user partition and a system update never goes near them.<div class="then">If you want zero doubt: back them up to USB first (Settings → Application Saved Data → copy to USB). Two minutes, free insurance.</div></div></div>
+    <div class="rowline"><div class="ico">🎮</div><div><b>Installed games (disc installs and FPKG installs)</b> — stay installed, same icons, same position.<div class="then">They are just locked while HEN isn't running: padlock icon, "cannot start the application".</div></div></div>
+    <div class="rowline"><div class="ico">🔓</div><div><b>The padlock</b> — gone the moment you re-jailbreak. Fake licenses are stored on the console and tied to it; HEN only re-enables the check bypass. No re-download, no reinstall, no re-copy.</div></div>
+    <div class="rowline"><div class="ico">🧩</div><div><b>Homebrew apps</b> (Apollo, Itemzflow, Homebrew Store…) — same as games: installed, padlocked until HEN, fine after.</div></div>
+    <div class="rowline"><div class="ico">🧠</div><div><b>GoldHEN itself</b> — never installed as a file on the console, so there's nothing to lose. You re-run it from the host page every boot anyway.</div></div>
+    <div class="rowline"><div class="ico">🗑️</div><div><b>What actually deletes things:</b> Safe Mode → <b>Initialize PS4 (Reinstall System Software)</b>, or deleting an app. A normal update is neither.</div></div>
+  </section>
+
+  <section class="card warn" style="border-left:4px solid var(--warn)">
+    <h2>The one real gotcha: your own Update Blocker</h2>
+    <p>If you ever ran the <b>Update Blocker</b> (or let GoldHEN block updates), the console may refuse or ignore the USB
+    update, or offer Sony's 14.04 that it already downloaded in the background.</p>
+    <ol class="steps2">
+      <li>Check <b>Notifications</b> for a pending update and delete it (highlight → Options → Delete).</li>
+      <li>Try the USB update again — a blocker normally only blocks <i>auto-download</i>, not USB installs.</li>
+      <li>Still refuses? In the host page's <b>tools</b> section run <span class="pill2">Enable Updates</span> — it's the official undo for the blocker. Then update from USB.</li>
+      <li>Still refuses? FTP into the console and look inside <code>/update</code>: delete <code>PS4UPDATE.PUP</code> and any <code>PS4UPDATE.PUP*</code> <b>folders</b> sitting there, reboot, retry.</li>
+      <li>After 14.00 is installed, run <b>Disable Updates</b> again so it never grabs 14.02/14.04.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>The full order, once</h2>
+    <ol class="steps2">
+      <li><b>Maybe:</b> back up saves to USB.</li>
+      <li>Update to 14.00 via USB — data stays.</li>
+      <li>Games and FPKGs show padlocks. That is expected, not damage.</li>
+      <li><b>Jailbreak again</b> with the host page (GoldHEN → Start).</li>
+      <li>Padlocks disappear, games launch. If icons are missing or weird, run <span class="pill2">Database Rebuilder</span> from the host tools.</li>
+      <li>Turn <b>Update Blocker</b> back on. Done — nothing else to change.</li>
+    </ol>
+  </section>
+
+  <p class="muted tiny" style="text-align:center;margin:22px 0 8px">Rule of thumb: update changes the OS, jailbreak changes the locks. Your files never moved.</p>
+</main>
+</body>
+</html>
