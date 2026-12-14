@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="banner.webp" alt="IMAGE FROM THE TOOL" width="100%">
+</p>
+
 # PSUM — PS4 Update Manager
 
 An app that updates a PS4 using a PUP — the honest version.
