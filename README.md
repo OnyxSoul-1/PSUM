@@ -147,6 +147,13 @@ tools/selftest.js offline test suite
 data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 ```
 
+## Step-by-step pages (bundled with the UI)
+
+- `/update.html` — the simple path: download in PSUM → copy to USB → Sony's updater → re-jailbreak. Everything else on
+  the site is optional.
+- `/after-update.html` — what happens to games, FPKG apps, saves and the padlock; the Update Blocker gotcha.
+- `/13.52-to-14.00.html` — the longer "should you even do it" answer.
+
 ## Honest limits
 
 - **No downgrade.** Ever. The console refuses older PUPs; nobody has a way around it.
