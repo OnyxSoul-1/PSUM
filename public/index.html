@@ -83,6 +83,54 @@
 
   <!-- ══════════ GET ══════════ -->
   <section id="tab-get" class="tabpane">
+    <div class="card" style="border-color:#2f4a7a;background:linear-gradient(180deg,#111c33,#0e1424)">
+      <h2>Add a PUP you already have <span class="badge ok" style="font-size:11px;vertical-align:middle">best path</span></h2>
+      <p class="muted">Already got <code>PS4UPDATE.PUP</code> on a laptop, phone, USB stick or in your Downloads folder? Drop it here instead of
+      fighting MEGA. PSUM hashes it, tells you <b>which firmware it really is</b>, and files it in <code>./downloads</code> ready to deliver.</p>
+
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="filePick" accept=".pup,.PUP,.bin" hidden>
+        <div class="dz-inner">
+          <div class="dz-emoji">⬆</div>
+          <div><b>Drop PS4UPDATE.PUP here</b> <span class="muted">or</span> <button class="btn small" id="pickBtn">choose file</button></div>
+          <div class="muted tiny">from this PC · a USB stick plugged in · your phone (open PSUM in the phone browser and pick the file)</div>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:12px">
+        <label>Version <span class="muted tiny">(leave empty = read from the hash)</span>
+          <input id="impVer" list="verList" placeholder="e.g. 14.00">
+        </label>
+        <label>Type
+          <select id="impKind">
+            <option value="sys">SYS — update</option>
+            <option value="rec">REC — recovery</option>
+          </select>
+        </label>
+        <label>Or a path on this computer
+          <div class="row tight" style="margin-top:4px">
+            <input id="impPath" placeholder="/home/me/PS4UPDATE.PUP or D:\PS4UPDATE.PUP" style="flex:1">
+            <button class="btn small" id="impPathBtn">use</button>
+          </div>
+        </label>
+      </div>
+
+      <div class="progress" style="margin-top:12px"><div class="bar" id="impBar"></div></div>
+      <div id="impOut" class="result hidden"></div>
+
+      <details style="margin-top:12px">
+        <summary class="muted tiny" style="cursor:pointer">From the terminal / another device</summary>
+        <div class="result" style="margin-top:8px">
+<code># this computer, file as-is
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"</code>
+
+<code># from your phone (same Wi-Fi), any upload app or browser
+http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
+</code>
+        </div>
+      </details>
+    </div>
+
     <div class="card">
       <h2>Download a PUP</h2>
       <p class="muted">PSUM downloads the console update file (<code>PS4UPDATE.PUP</code>) into <code>./downloads</code>, resumes broken downloads, and checks the MD5 against the archive before telling you it's safe.</p>

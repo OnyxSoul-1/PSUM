@@ -53,7 +53,21 @@ Requirements: Node **20+**. No build step. Downloads go to `./downloads` (ignore
 which exploit chain, which GoldHEN build, and the one rule that matters — *do not update past the jailbreak ceiling*
 (today: **14.02**). The table lists every archive firmware with MD5, size, status and chain.
 
-**2 · Download PUP** — paste a source link (a MEGA file **or folder** link, or a direct `http(s)` URL), pick SYS
+**2 · Add or download PUP** — the top card is for a file you **already have**: drop it in the browser (PC,
+laptop, phone — any device on your network), or point PSUM at a path on the machine (`/home/me/PS4UPDATE.PUP`,
+`D:\PS4UPDATE.PUP`). PSUM hashes it, tells you **which firmware it really is** (matching the hash against the
+catalogue, SYS or REC), warns about partial/oversized/wrong files, and files it in `./downloads` under a clean name.
+This is the fastest route when MEGA is blocked by your ISP.
+
+Raw-upload equivalent for terminals:
+
+```bash
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"
+curl -X POST http://localhost:3000/api/import/path -H 'content-type: application/json' \
+     -d '{"path":"/home/me/PS4UPDATE.PUP","version":"14.00"}'
+```
+
+Below that, **Download PUP** — paste a source link (a MEGA file **or folder** link, or a direct `http(s)` URL), pick SYS
 (update, keeps games) or REC (recovery/reinstall), and PSUM downloads with resume, live progress, and an MD5 check
 against the catalogue. A mismatch is called out loudly and the file is marked **do not flash**.
 
@@ -94,6 +108,7 @@ psum info 11.00      # status, chain, MD5
 psum get 11.00 --link https://mega.nz/file/xxxx#yyyy --md5 c2a602174f6b1d8ef599640cd276924a
 psum files           # what's in ./downloads
 psum md5 downloads/PS4UPDATE_11.00_SYS.PUP
+psum import ~/Downloads/PS4UPDATE.PUP --version 14.00   # take a PUP you already have
 psum scan            # find PS4s on the LAN
 psum probe --host 192.168.1.50
 psum send downloads/PS4UPDATE_11.00_SYS.PUP --host 192.168.1.50
@@ -108,6 +123,9 @@ psum hosts           # URLs to open on the console
 | GET | `/api/firmwares/:version` | one firmware, jailbreak verdict |
 | GET | `/api/firmwares/:version/where` | legal sources + MD5 for that version |
 | GET | `/api/safety/:version` | warnings, downgrade rules, recommended action |
+| POST | `/api/import` | raw or multipart PUP upload; `?version=&kind=` → hash, verify, file it |
+| POST | `/api/import/path` | `{path, version, kind}` — file already on this machine |
+| POST | `/api/import/check` | `{path}` or `{md5}` → which firmware it is |
 | POST | `/api/downloads` | `{version, kind, md5, source:{type,link}}` → job |
 | GET | `/api/downloads/jobs?id=` | progress / verification state |
 | DELETE | `/api/downloads/jobs/:id` | cancel |
@@ -126,9 +144,10 @@ psum hosts           # URLs to open on the console
 npm run selftest
 ```
 
-12 offline checks: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
-resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, and a real FTP round-trip
-against a throwaway in-process FTP server (probe, upload, byte-for-byte compare, `ECONNREFUSED` hint).
+19 offline checks: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
+resume from a partial file, bad-MD5 rejection, refusals for unknown firmware / missing source, MEGA link parsing
+(including the 32-byte-key vs 16-byte-storage trap), local PUP import with hash→catalogue matching, and a real FTP
+round-trip against a throwaway in-process FTP server (probe, upload, byte-for-byte compare, `ECONNREFUSED` hint).
 
 ## Project layout
 

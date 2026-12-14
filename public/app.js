@@ -212,6 +212,146 @@ async function checkCurrent() {
   }
 }
 
+/* ─────────────── local PUP import ─────────────── */
+function impVer() {
+  return $('#impVer').value.trim();
+}
+function impKind() {
+  return $('#impKind').value;
+}
+
+async function uploadFile(file) {
+  const out = $('#impOut');
+  const bar = $('#impBar');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  if (!file) return;
+  if (!/\.(pup|bin)$/i.test(file.name) && file.size < 300 * 1024 * 1024) {
+    out.className = 'result bad';
+    out.textContent = `“${file.name}” doesn't look like a PUP (needs .pup and ~400 MB+ for an update). If you're sure, still fine — PSUM will hash it and tell you what it is.`;
+  }
+  bar.className = 'bar';
+  bar.style.width = '0%';
+  out.textContent = `Uploading ${file.name} (${humanSize(file.size)}) …`;
+
+  const qs = new URLSearchParams({ kind: impKind() });
+  if (impVer()) qs.set('version', impVer());
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `/api/import?${qs.toString()}`);
+  xhr.setRequestHeader('x-filename', file.name);
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const pct = (e.loaded / e.total) * 100;
+    bar.style.width = `${pct}%`;
+    out.textContent = `Uploading ${file.name} — ${humanSize(e.loaded)} / ${humanSize(e.total)} (${pct.toFixed(0)}%)`;
+  };
+  xhr.onload = () => {
+    let data = {};
+    try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+    bar.style.width = '100%';
+    if (xhr.status >= 200 && xhr.status < 300) {
+      showImportResult(data);
+      refreshFiles();
+      refreshJobs();
+    } else {
+      bar.className = 'bar bad';
+      out.className = 'result bad';
+      out.textContent = data.error || `Upload failed (HTTP ${xhr.status})`;
+    }
+  };
+  xhr.onerror = () => {
+    bar.className = 'bar bad';
+    out.className = 'result bad';
+    out.textContent = 'Upload failed — connection dropped. Large files on flaky Wi-Fi do that; try the USB-stick path or a cable.';
+  };
+  // send the File object directly: XHR sets multipart/form-data with one file
+  // part and streams it from disk, so a 1 GB PUP never lands in JS memory.
+  xhr.send(file);
+}
+
+function showImportResult(d) {
+  const out = $('#impOut');
+  const bar = $('#impBar');
+  const good = d.ok === true;
+  out.classList.remove('hidden');
+  out.className = `result ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
+  bar.className = `bar ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
+  bar.style.width = '100%';
+
+  const lines = [];
+  if (d.version) {
+    lines.push(`<b>Detected: ${esc(d.version)} ${esc((d.kind || 'sys').toUpperCase())}</b> ${d.inferredFromHash ? '<span class="badge ok">matched by hash</span>' : d.verified === true ? '<span class="badge ok">md5 verified</span>' : d.verified === false ? '<span class="badge no">md5 mismatch</span>' : '<span class="badge warn">unverified</span>'}`);
+  } else {
+    lines.push('<b>Version not recognised</b> <span class="badge warn">unverified</span>');
+  }
+  lines.push(`saved as <code>${esc(d.name)}</code> · ${esc(d.sizeHuman)} · md5 <code>${esc(d.md5)}</code>`);
+  if (d.expectedMd5 && d.verified === false) lines.push(`catalogue md5 for that version: <code>${esc(d.expectedMd5)}</code>`);
+  if (d.warnings && d.warnings.length) {
+    lines.push('');
+    d.warnings.forEach((w) => lines.push(`⚠ ${esc(w)}`));
+  }
+  lines.push('');
+  lines.push(good ? '✅ Good file. Next: <b>Deliver to PS4</b> tab (USB, FTP) — or go straight to Settings → System Software Update.' : 'Do not flash that file as-is.');
+  out.innerHTML = lines.join('<br>');
+  toast(good ? 'PUP imported and verified' : 'PUP imported, but look at the warnings', good ? 'good' : 'bad');
+}
+
+async function importPath() {
+  const p = $('#impPath').value.trim();
+  const out = $('#impOut');
+  out.classList.remove('hidden');
+  out.className = 'result';
+  if (!p) return toast('Type a path first, e.g. /home/me/PS4UPDATE.PUP', 'bad');
+  out.textContent = 'Hashing that file…';
+  try {
+    const d = await api('/api/import/path', { method: 'POST', body: { path: p, version: impVer() || undefined, kind: impKind() } });
+    $('#impBar').className = 'bar good';
+    $('#impBar').style.width = '100%';
+    showImportResult(d);
+    refreshFiles();
+    refreshJobs();
+  } catch (e) {
+    out.className = 'result bad';
+    out.textContent = e.message;
+  }
+}
+
+function wireImport() {
+  const dz = $('#dropzone');
+  const pick = $('#filePick');
+  $('#pickBtn').addEventListener('click', () => pick.click());
+  dz.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    pick.click();
+  });
+  pick.addEventListener('change', () => {
+    if (pick.files && pick.files[0]) uploadFile(pick.files[0]);
+    pick.value = '';
+  });
+  ['dragenter', 'dragover'].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.add('over');
+    })
+  );
+  ['dragleave', 'drop'].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.remove('over');
+    })
+  );
+  dz.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) uploadFile(f);
+  });
+  $('#impPathBtn').addEventListener('click', importPath);
+  $('#impPath').addEventListener('keydown', (e) => e.key === 'Enter' && importPath());
+  // name the tab after what people actually want
+  const firstTab = document.querySelector('.tab[data-tab="get"]');
+  if (firstTab) firstTab.textContent = '2 · Add / download PUP';
+}
+
 /* ─────────────── downloads ─────────────── */
 $('#dlStart').addEventListener('click', startDownload);
 $('#dlRefresh').addEventListener('click', () => {
@@ -510,6 +650,8 @@ $('#upGo').addEventListener('click', async () => {
 });
 
 /* ─────────────── host tab ─────────────── */
+wireImport();
+
 $('#copyHost').addEventListener('click', async () => {
   const url = state.hostUrl || `${location.origin}/host/`;
   try {

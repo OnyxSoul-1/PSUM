@@ -19,6 +19,7 @@ const catalog = require('../src/catalog');
 const { compare } = require('../src/semver');
 const downloader = require('../src/downloader');
 const psftp = require('../src/psftp');
+const importer = require('../src/importer');
 
 const results = [];
 function check(name, fn) {
@@ -191,6 +192,48 @@ async function checkAsync(name, fn) {
   });
 
   srv.close();
+
+  /* ── local import ── */
+  await checkAsync('import: reads a real PUP from disk, hashes it, names it canonically', async () => {
+    const src = path.join(os.tmpdir(), `psum-import-${Date.now()}.PUP`);
+    fs.writeFileSync(src, Buffer.alloc(1024, 7));
+    const out = await importer.fromPath(src, { version: '14.00', kind: 'sys' });
+    assert.strictEqual(out.name, 'PS4UPDATE_14.00_SYS.PUP');
+    assert.strictEqual(out.version, '14.00');
+    assert.strictEqual(out.kind, 'sys');
+    assert.strictEqual(out.size, 1024);
+    assert.strictEqual(out.md5, crypto.createHash('md5').update(Buffer.alloc(1024, 7)).digest('hex'));
+    assert.strictEqual(out.verified, false, 'a 1KB random file must fail the 14.00 md5 check');
+    assert.ok(out.warnings.some((w) => /Only .*400 MB|too small/i.test(w) || /400 MB/.test(w)), 'should warn about the size');
+    assert.ok(out.warnings.some((w) => /MD5 does NOT match/.test(w)));
+    fs.unlinkSync(out.file);
+  });
+
+  await checkAsync('import: a matching hash identifies version and kind by itself', async () => {
+    // 14.00 SYS md5 is 8b844e5e...; pretend our file is that by asking the matcher directly
+    const match = importer.findByMd5('8B844E5E5BB63ED19EF64B8971B400B0');
+    assert.deepStrictEqual(match, { version: '14.00', kind: 'sys' });
+    const rec = importer.findByMd5('f6a3206393b32855b8bf533cc5a4d29a');
+    assert.strictEqual(rec.kind, 'rec');
+    assert.strictEqual(importer.findByMd5('deadbeef'), null);
+  });
+
+  await checkAsync('import: unknown paths and relative paths are refused with the fix', async () => {
+    let e1 = null;
+    try {
+      await importer.fromPath('/definitely/not/here.PUP', {});
+    } catch (e) {
+      e1 = e;
+    }
+    assert.ok(e1 && /No such file/.test(e1.message), e1 && e1.message);
+    let e2 = null;
+    try {
+      await importer.fromPath('PS4UPDATE.PUP', {});
+    } catch (e) {
+      e2 = e;
+    }
+    assert.ok(e2 && /absolute path/i.test(e2.message), e2 && e2.message);
+  });
 
   /* ── ftp ── */
   const ftpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'psum-ftptest-'));

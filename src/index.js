@@ -11,6 +11,7 @@ const catalog = require('./catalog');
 const downloader = require('./downloader');
 const psftp = require('./psftp');
 const discover = require('./discover');
+const importer = require('./importer');
 const { compare } = require('./semver');
 
 const ROOT = path.join(__dirname, '..');
@@ -186,6 +187,92 @@ api.delete('/downloads/jobs/:id', (req, res) => {
 
 // serve finished/failed downloads as static files
 app.use('/downloads', express.static(downloader.DOWNLOAD_DIR, { fallthrough: true }));
+
+// Minimal multipart/form-data reader for one file part. The browser's File upload
+// arrives as multipart; we accept either that or a raw body (curl --data-binary).
+async function readUploadedFile(req) {
+  const ctype = String(req.headers['content-type'] || '');
+  const boundaryMatch = ctype.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+  if (!ctype.startsWith('multipart/form-data') || !boundaryMatch) return null;
+
+  const boundary = Buffer.from(`--${boundaryMatch[1] || boundaryMatch[2]}`);
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = Buffer.concat(chunks);
+
+  const start = body.indexOf(boundary);
+  if (start === -1) throw new Error('Malformed upload: no multipart boundary found.');
+  const headerEnd = body.indexOf('\r\n\r\n', start);
+  if (headerEnd === -1) throw new Error('Malformed upload: no part headers.');
+  const partHeaders = body.subarray(start, headerEnd).toString('latin1');
+  // the part must be a file field
+  if (!/name="[^"]*"/i.test(partHeaders)) throw new Error('Malformed upload: no file field.');
+  const dataStart = headerEnd + 4;
+  const end = body.indexOf(Buffer.from(`\r\n--${boundaryMatch[1] || boundaryMatch[2]}`), dataStart);
+  const dataEnd = end === -1 ? body.length : end;
+  const filenameMatch = partHeaders.match(/filename="([^"]*)"/i);
+  return {
+    buffer: body.subarray(dataStart, dataEnd),
+    filename: filenameMatch ? filenameMatch[1] : null,
+  };
+}
+
+// ---------- importing a PUP you already have ----------
+// Raw-body upload: PUT/POST /api/import?version=14.00&kind=sys with the file as
+// the entire request body. Works from the web UI (fetch + File), from curl:
+//   curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"
+// and from a phone on the same network.
+api.post('/import', async (req, res) => {
+  const declared = parseInt(req.headers['content-length'] || '0', 10);
+  if (declared && declared > 4 * 1024 * 1024 * 1024) {
+    return res.status(413).json({ error: 'File is larger than 4 GB — that is not a PS4 PUP.' });
+  }
+  const version = (req.query.version || '').toString().trim() || null;
+  const kind = (req.query.kind || '').toString() === 'rec' ? 'rec' : 'sys';
+  try {
+    const multipart = await readUploadedFile(req);
+    if (multipart) {
+      if (!multipart.buffer.length) return res.status(400).json({ error: 'The uploaded part was empty.' });
+      const out = await importer.fromStream(require('stream').Readable.from(multipart.buffer), {
+        version,
+        kind,
+        filename: multipart.filename || (req.headers['x-filename'] || null),
+      });
+      return res.status(201).json(out);
+    }
+    // not multipart: treat the request itself as the file bytes
+    const filename = (req.headers['x-filename'] || req.query.filename || '').toString() || null;
+    const out = await importer.fromStream(req, { version, kind, filename });
+    res.status(201).json(out);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Import a file that is already on this machine (USB stick, Downloads folder, external drive).
+api.post('/import/path', async (req, res) => {
+  const { path: sourcePath, version, kind } = req.body || {};
+  try {
+    const out = await importer.fromPath(sourcePath, { version, kind });
+    res.status(201).json(out);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// Check a file without importing it (pure MD5 -> catalogue lookup).
+api.post('/import/check', async (req, res) => {
+  const { path: sourcePath, md5 } = req.body || {};
+  try {
+    let hash = md5;
+    if (!hash && sourcePath) hash = await importer.md5File(sourcePath);
+    if (!hash) return res.status(400).json({ error: 'Send { path } or { md5 }' });
+    const match = importer.findByMd5(hash);
+    res.json({ md5: String(hash).toLowerCase(), match, known: Boolean(match) });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
 
 api.get('/files/:name/md5', async (req, res) => {
   const name = path.basename(req.params.name);

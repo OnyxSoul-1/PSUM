@@ -8,6 +8,8 @@
  *        [--kind sys|rec] [--md5 <hash>]
  *   psum files                          what's in ./downloads
  *   psum md5 <file>                     hash a local file
+ *   psum import <file>                  take a PUP you already have (USB/Downloads),
+ *        [--version 14.00] [--kind sys] hash it, match it to the catalogue, file it
  *   psum send <file> --host <ip>        FTP upload to a jailbroken PS4
  *        [--port 2121] [--dir /] [--name PS4UPDATE.PUP]
  *   psum probe --host <ip>              test the GoldHEN FTP server
@@ -20,6 +22,7 @@
 const catalog = require('../src/catalog');
 const downloader = require('../src/downloader');
 const psftp = require('../src/psftp');
+const importer = require('../src/importer');
 const discover = require('../src/discover');
 const { compare } = require('../src/semver');
 
@@ -96,6 +99,9 @@ async function main() {
       return files();
     case 'md5':
       return md5(pos()[0]);
+    case 'import':
+    case 'add':
+      return importFile(pos()[0]);
     case 'send':
     case 'upload':
       return send(pos()[0]);
@@ -197,6 +203,23 @@ function files() {
   const list = downloader.listFiles();
   if (!list.length) return console.log(C.dim('nothing in ./downloads yet'));
   for (const f of list) console.log(`${C.b(f.name.padEnd(34))} ${f.sizeHuman.padStart(8)}  ${C.dim(new Date(f.mtime).toISOString().slice(0, 16))}`);
+}
+
+async function importFile(file) {
+  if (!file) return usage();
+  try {
+    const out = await importer.fromPath(file, { version: arg('version'), kind: arg('kind') });
+    console.log(`${out.ok ? C.g('ok') : C.y('check warnings')}  ${out.name}`);
+    console.log(`  version   ${out.version || C.r('unknown')} (${out.kind.toUpperCase()})${out.inferredFromHash ? C.dim(' matched by hash') : ''}`);
+    console.log(`  size      ${out.sizeHuman}`);
+    console.log(`  md5       ${out.md5}`);
+    if (out.expectedMd5) console.log(`  expected  ${out.expectedMd5} ${out.verified ? C.g('match') : C.r('MISMATCH')}`);
+    for (const w of out.warnings) console.log(C.y(`  ! ${w}`));
+    console.log(C.dim(`\n  next: psum send ${out.name} --host <ps4-ip>   (or copy to USB as PS4/UPDATE/PS4UPDATE.PUP)`));
+  } catch (e) {
+    console.error(C.r(e.message));
+    process.exit(1);
+  }
 }
 
 async function md5(file) {

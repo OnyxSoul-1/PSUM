@@ -317,3 +317,18 @@ td.md5 { font-family: var(--mono); font-size: 11.5px; color: #7186b4; }
 .toast.good { border-color: rgba(55, 214, 122, .5); }
 
 a { color: #8fb0ff; }
+
+/* ── local PUP import ── */
+.dropzone {
+  border: 2px dashed var(--line2);
+  border-radius: 14px;
+  padding: 26px 18px;
+  text-align: center;
+  background: rgba(11, 17, 32, .7);
+  transition: .15s;
+  cursor: pointer;
+}
+.dropzone:hover, .dropzone.over { border-color: var(--accent); background: rgba(91, 140, 255, .09); }
+.dropzone.busy { opacity: .6; pointer-events: none; }
+.dz-emoji { font-size: 26px; line-height: 1; margin-bottom: 8px; color: var(--accent); }
+.dz-inner { display: flex; flex-direction: column; gap: 6px; align-items: center; }
