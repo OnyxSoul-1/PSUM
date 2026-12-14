@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PSUM — update to 14.00, one page</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="app.css">
 <style>
   .stepbig { display:flex; gap:16px; padding:18px 0; border-bottom:1px solid var(--line); }
   .stepbig:last-child { border-bottom:none; }
@@ -31,8 +31,8 @@
     <div class="tagline">update to 14.00<br><small>the simple version</small></div>
   </div>
   <div class="topbar-right">
-    <a class="pill" href="/">PSUM home</a>
-    <a class="pill" href="/13.52-to-14.00.html">full details</a>
+    <a class="pill" href="index.html">PSUM home</a>
+    <a class="pill" href="13.52-to-14.00.html">full details</a>
   </div>
 </header>
 
@@ -115,7 +115,7 @@
         <div class="copyrow">
           <code id="hosturl">http://…:3000/host/</code>
           <button class="btn small" id="copyhost">copy link</button>
-          <a class="btn small" href="/host/" target="_blank" rel="noopener">open host</a>
+          <a class="btn small" href="host/" target="_blank" rel="noopener">open host</a>
         </div>
         <p class="note">Your PSUM server must be running (`npm start`) and the PS4 on the same Wi‑Fi/LAN.</p>
       </div>
@@ -157,7 +157,7 @@
     <p style="margin-bottom:6px">Yes. <b>Nothing is deleted.</b> Games, FPKG-installed apps, captures and saves all stay. After the
     restart your fake-signed apps show a <b>padlock</b> and won't start — that's just “not jailbroken yet”, and the
     padlock disappears when you re-run GoldHEN in step 4. Same games, same saves, no reinstall.</p>
-    <a class="btn ghost" href="/after-update.html">the full “what happens to what” list</a>
+    <a class="btn ghost" href="after-update.html">the full “what happens to what” list</a>
   </section>
 
   <p class="mini" style="text-align:center;margin:24px 0 10px">That's the whole update. If you're unsure at any step, come back and ask before pressing Update.</p>
@@ -171,7 +171,7 @@ document.querySelectorAll('[data-copy]').forEach(function (b) {
     setTimeout(function () { b.textContent = 'copy'; }, 1500);
   });
 });
-var hostUrl = location.origin + '/host/';
+var hostUrl = location.origin + location.pathname.replace(/[^/]*$/, '') + 'host/';
 fetch('/api/meta').then(function (r) { return r.json(); }).then(function (m) {
   var lan = (m.lanUrls || [])[0];
   if (!lan) return;

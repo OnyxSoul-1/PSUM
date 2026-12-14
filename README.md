@@ -166,6 +166,16 @@ tools/selftest.js offline test suite
 data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 ```
 
+## Live vs static
+
+`npm start` serves the full app: real PSN lookups, downloads, LAN scan, FTP, file import.
+
+`public/` is also a working **static** copy — GitHub Pages serves it at
+<https://onyxsoul-1.github.io/PSUM/public/>. There is no server there, so PSUM detects that and switches to a snapshot
+mode: the firmware table, jailbreak verdicts and "check my console" run from `public/fwdata.js` (regenerate with
+`npm run static`), and actions that need the backend say *"run `npm start`"* instead of failing silently.
+The jailbreak host under `/host/` is plain files and works there too.
+
 ## Step-by-step pages (bundled with the UI)
 
 - `/update.html` — the simple path: download in PSUM → copy to USB → Sony's updater → re-jailbreak. Everything else on
