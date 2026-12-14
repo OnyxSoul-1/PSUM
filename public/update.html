@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — update to 14.00, one page</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+  .stepbig { display:flex; gap:16px; padding:18px 0; border-bottom:1px solid var(--line); }
+  .stepbig:last-child { border-bottom:none; }
+  .num { flex:0 0 auto; width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+         font-size:19px; font-weight:800; color:#fff; background:linear-gradient(180deg,#4c7cf0,#3a63d6); box-shadow:0 6px 16px rgba(60,105,230,.3); }
+  .stepbig h3 { margin:0 0 6px; font-size:16px; }
+  .stepbig p { margin:6px 0; color:#c9d4ec; font-size:14.5px; }
+  .stepbig .note { color:var(--muted); font-size:13px; }
+  .stepbig code { font-size:12.5px; }
+  .copyrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .bigok { font-size:15.5px; }
+  .mini { font-size:13px; color:var(--muted); }
+  .hl { background:rgba(91,140,255,.14); border:1px solid rgba(91,140,255,.45); border-radius:8px; padding:1px 7px; font-weight:700; color:#cfe0ff; }
+  ul.ins { margin:8px 0 0; padding-left:20px; color:#c9d4ec; font-size:14.5px; }
+  ul.ins li { margin:5px 0; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">update to 14.00<br><small>the simple version</small></div>
+  </div>
+  <div class="topbar-right">
+    <a class="pill" href="/">PSUM home</a>
+    <a class="pill" href="/13.52-to-14.00.html">full details</a>
+  </div>
+</header>
+
+<main>
+  <section class="card verdict">
+    <h2 style="margin-top:0">You said it: don't change anything, keep your data, go to 14.00.</h2>
+    <p class="bigok">Good news, that's exactly what the <b>SYS update</b> does. Games, saves, screenshots, logins — <b>none of it is deleted</b>.
+    The only thing that happens: the console restarts on 14.00 and has to be <b>jailbroken again</b> (one visit to the host page in its browser). That's it.
+    Nothing to install on the PS4, no menus to fiddle with, no settings to change.</p>
+    <p class="mini" style="margin-bottom:0">Catch (you already accepted it): once on 14.00, you cannot go back to 13.52. Nobody can. Only continue if that's really fine.</p>
+  </section>
+
+  <section class="card">
+    <div class="stepbig">
+      <div class="num">1</div>
+      <div>
+        <h3>On your PC: download the file</h3>
+        <p>Open the PSUM <b>Download PUP</b> tab, then:</p>
+        <ul class="ins">
+          <li>Firmware: <span class="hl">14.00</span></li>
+          <li>Type: <span class="hl">SYS — update</span> (never pick REC for this)</li>
+          <li>MD5: paste <code>8b844e5e5bb63ed19ef64b8971b400b0</code></li>
+          <li>Source link: on the archive page open the 14.00 row, copy its <b>MEGA file link</b> (the row's “Download”) and paste it</li>
+        </ul>
+        <div class="copyrow">
+          <code id="md5">8b844e5e5bb63ed19ef64b8971b400b0</code>
+          <button class="btn small" data-copy="8b844e5e5bb63ed19ef64b8971b400b0">copy MD5</button>
+        </div>
+        <p class="note">Press <b>Start download</b>. It's about 480 MB. When it ends PSUM says <b>verified</b>. If it says <b>MD5 mismatch</b>, the file is bad — delete it and download again. Never put a bad file on the console.</p>
+      </div>
+    </div>
+
+    <div class="stepbig">
+      <div class="num">2</div>
+      <div>
+        <h3>On your PC: put the file on a USB stick</h3>
+        <p>Any USB stick, <b>exFAT</b> or <b>FAT32</b>, 2 GB or more. Create these folders on it:</p>
+        <div class="copyrow">
+          <code>PS4</code> <span class="mini">then inside it</span> <code>UPDATE</code>
+        </div>
+        <p>Copy the downloaded file into <code>UPDATE</code> and <b>rename it exactly</b>:</p>
+        <div class="copyrow">
+          <code>PS4UPDATE.PUP</code>
+          <button class="btn small" data-copy="PS4UPDATE.PUP">copy name</button>
+        </div>
+        <p class="note">Final path: <code>USB stick / PS4 / UPDATE / PS4UPDATE.PUP</code> — all CAPITAL letters, exactly that name. Eject it properly, then unplug it.</p>
+      </div>
+    </div>
+
+    <div class="stepbig">
+      <div class="num">3</div>
+      <div>
+        <h3>On the PS4: let Sony's updater do it</h3>
+        <p>Take any disc out of the drive first. Plug the stick into the PS4. Then:</p>
+        <ul class="ins">
+          <li><b>Settings → System Software Update</b></li>
+          <li>Choose <b>Update from USB Storage Device</b> (it appears once the stick is seen)</li>
+          <li><b>Next → Accept → Update</b></li>
+        </ul>
+        <p>The console reboots and installs by itself. Takes about 5–15 minutes. <b>Do not</b> switch it off, unplug it, or pull the stick while it says “updating”. That's the only way this goes wrong.</p>
+      </div>
+    </div>
+
+    <div class="stepbig">
+      <div class="num">4</div>
+      <div>
+        <h3>After it restarts: jailbreak again (2 minutes)</h3>
+        <p>It comes back on 14.00, and it's <b>not</b> jailbroken anymore — that's normal, it happens every reboot.</p>
+        <ul class="ins">
+          <li>On the PS4 browser, open <code>http://<span class="hl" id="iphl">your-pc-ip</span>:3000/host/</code></li>
+          <li>Pick <b>GoldHEN</b>, press <b>Start</b> (a few tries is normal)</li>
+          <li>Then <b>Settings → GoldHEN → Update Blocker</b> → turn it on, so it never touches 14.02/14.04 by itself</li>
+        </ul>
+        <div class="copyrow">
+          <code id="hosturl">http://…:3000/host/</code>
+          <button class="btn small" id="copyhost">copy link</button>
+          <a class="btn small" href="/host/" target="_blank" rel="noopener">open host</a>
+        </div>
+        <p class="note">Your PSUM server must be running (`npm start`) and the PS4 on the same Wi‑Fi/LAN.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What you do <u>not</u> need to do (that's the part confusing you)</h2>
+    <div class="grid2">
+      <div>
+        <ul class="ins">
+          <li><b>No app to install on the PS4.</b> PSUM is not a PS4 app.</li>
+          <li><b>No FTP, no upload, no “Deliver to PS4” tab.</b> That's only a shortcut for people without a USB stick.</li>
+          <li><b>No GoldHEN Package Installer.</b> That's for <code>.pkg</code> games, not firmware.</li>
+        </ul>
+      </div>
+      <div>
+        <ul class="ins">
+          <li><b>No settings to change</b> before updating. Don't touch DNS, don't change anything in GoldHEN.</li>
+          <li><b>No wipe.</b> Don't use Safe Mode “Initialize” — that one deletes everything. You're not using it.</li>
+          <li><b>No going back.</b> That's the deal you already said yes to.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card warn" style="border-left:4px solid var(--warn)">
+    <h2>If it doesn't ask “Update from USB Storage Device”</h2>
+    <ul class="ins">
+      <li>Wrong name or folder: it must be <code>PS4/UPDATE/PS4UPDATE.PUP</code>, capital letters.</li>
+      <li>Stick not seen: reformat it as exFAT (or FAT32), single partition, and try another USB port.</li>
+      <li>Windows hid the extension: make sure the file isn't actually named <code>PS4UPDATE.PUP.PUP</code> — enable “file name extensions” in Explorer.</li>
+      <li>Disc in the drive: take it out. A disc takes priority over the USB stick.</li>
+    </ul>
+  </section>
+
+  <p class="mini" style="text-align:center;margin:24px 0 10px">That's the whole update. If you're unsure at any step, come back and ask before pressing Update.</p>
+</main>
+
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'copied'; }
+    catch (e) { b.textContent = b.dataset.copy; }
+    setTimeout(function () { b.textContent = 'copy'; }, 1500);
+  });
+});
+var hostUrl = location.origin + '/host/';
+fetch('/api/meta').then(function (r) { return r.json(); }).then(function (m) {
+  var lan = (m.lanUrls || [])[0];
+  if (!lan) return;
+  hostUrl = lan.url + '/host/';
+  document.getElementById('hosturl').textContent = hostUrl;
+  document.getElementById('iphl').textContent = lan.ip;
+}).catch(function () {}).finally(function () {
+  document.getElementById('hosturl').textContent = hostUrl;
+});
+document.getElementById('copyhost').addEventListener('click', async function () {
+  var b = this;
+  try { await navigator.clipboard.writeText(hostUrl); b.textContent = 'copied'; }
+  catch (e) { b.textContent = hostUrl; }
+  setTimeout(function () { b.textContent = 'copy link'; }, 1500);
+});
+</script>
+</body>
+</html>

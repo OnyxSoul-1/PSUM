@@ -15,6 +15,7 @@
     <div class="tagline">PS4 Update Manager<br><small>find · verify · deliver</small></div>
   </div>
   <div class="topbar-right">
+    <a class="pill good" href="/update.html" style="border-color:rgba(55,214,122,.5);background:rgba(55,214,122,.1);color:#c9f7dd;font-weight:600">▶ Update my PS4: simple steps</a>
     <div class="pill" id="psnPill" title="Newest firmware on Sony's servers">psn: <b>—</b></div>
     <div class="pill" id="jbPill" title="Highest publicly jailbreakable firmware">jailbreak ≤ <b>—</b></div>
     <div class="pill good" id="lanPill" title="Use this address in the PS4 browser">host: <b>—</b></div>
@@ -37,7 +38,10 @@
         <h2 style="margin:0 0 4px">Already jailbroken and eyeing a newer firmware?</h2>
         <p class="muted" style="margin:0">Read the five-minute honest answer before you burn a one-way door — including “does it wipe my data” and “do I install anything on the PS4”.</p>
       </div>
-      <a class="btn primary" href="/13.52-to-14.00.html">13.52 → 14.00 guide</a>
+      <div class="row tight">
+        <a class="btn primary" href="/update.html">Show me the simple steps</a>
+        <a class="btn ghost" href="/13.52-to-14.00.html">full details</a>
+      </div>
     </div>
     <div class="grid2">
       <div class="card">
@@ -148,6 +152,11 @@
       </div>
       <div class="progress"><div class="bar" id="upBar"></div></div>
       <div id="upOut" class="result hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>The easiest path is not this tab</h2>
+      <p class="muted">If you have a USB stick, skip FTP entirely: <a href="/update.html">update.html</a> walks the whole thing in four steps — download in PSUM, copy to <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then Sony's own updater does the install. FTP here is only a shortcut for people without a stick.</p>
     </div>
 
     <div class="card danger">
