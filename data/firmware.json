@@ -3,30 +3,35 @@
   "sources": {
     "archive": "https://darthsternie.net/ps4-firmwares/",
     "goldhen": "https://github.com/ArabPixel/WebKitty",
-    "sizes": "https://darthsternie.net/ps4-firmwares/ (Filesize column, approximate retail SYS size)"
+    "sizes": "https://darthsternie.net/ps4-firmwares/ (Filesize column, approximate retail SYS size)",
+    "hashes": "https://www.psdevwiki.com/ps4/System_Software",
+    "exploitStatus": "https://github.com/ArabPixel/WebKitty"
   },
   "firmwares": [
     {
       "version": "14.04",
       "date": "2026-12-03",
-      "sysMd5": null,
-      "recMd5": null,
+      "sysMd5": "926ea9e11965cd77fb7bcdf5581c8301",
+      "recMd5": "ed29d3d1f7242020d799a46e490873d1",
       "size": 480,
       "sizeNote": "approx",
       "jailbreak": false,
-      "note": "Newest firmware. Nothing public for it yet - do not update past 14.02 if you want homebrew."
+      "note": "Latest official firmware as of 2026-12-14. No public exploit/GoldHEN chain. A private demo is not a public jailbreak; do not install if you want homebrew.",
+      "releaseNote": "Sony: security fixes to the system software."
     },
     {
       "version": "14.02",
       "date": "2026-11-04",
-      "sysMd5": null,
-      "recMd5": null,
+      "sysMd5": "2acc318d7cafb18d7898754c8a97e2da",
+      "recMd5": "6abfe48f2d592e10d4977757fa9c87ee",
       "size": 480,
       "sizeNote": "approx",
       "jailbreak": true,
       "goldhen": "GHv2.4b18.14",
       "chain": "Slopkit + Afterglow (browser/WebKit)",
-      "note": "Highest publicly jailbroken firmware (WebKitty). Do not update past this."
+      "note": "Highest publicly supported firmware in WebKitty as of 2026-12-14. GoldHEN 2.4b18.14; browser exploit must be run again after a reboot. Do not update to 14.04.",
+      "releaseNote": "Sony: security fixes to the system software.",
+      "sysUrl": "https://archive.midnightchannel.net/SonyPS/Firmware/download/2acc318d7cafb18d7898754c8a97e2da/PS4SYS_CRC%5B469C3D1E%5D_PS4UPDATE.PUP"
     },
     {
       "version": "14.00",
@@ -38,7 +43,8 @@
       "goldhen": "GHv2.4b18.13",
       "chain": "Slopkit + Afterglow (browser/WebKit)",
       "note": "WebKit only, BD-JB does not work here. Some apps crash in rest mode.",
-      "guide": "Upgrade from 13.52 is safe for your data with the SYS PUP (not REC). Size ~480 MB, MD5 8b844e5e5bb63ed19ef64b8971b400b0. No PS4 app needed: PC + USB + Settings > System Software Update."
+      "guide": "Upgrade from 13.52 is safe for your data with the SYS PUP (not REC). Size ~480 MB, MD5 8b844e5e5bb63ed19ef64b8971b400b0. No PS4 app needed: PC + USB + Settings > System Software Update.",
+      "releaseNote": "Sony: improved system software performance and stability."
     },
     {
       "version": "13.52",

@@ -59,10 +59,15 @@ async function checkAsync(name, fn) {
     assert.strictEqual(list[0].version, '14.04');
   });
 
-  check('jailbreak max is 14.02 and 14.04 has no exploit', () => {
+  check('14.02 is the public jailbreak ceiling; 14.04 has no public exploit', () => {
     assert.strictEqual(catalog.kb().jailbreakMax, '14.02');
     assert.strictEqual(catalog.jailbreakInfo(catalog.find('14.04')).ok, false);
     assert.strictEqual(catalog.jailbreakInfo(catalog.find('14.02')).ok, true);
+    assert.strictEqual(catalog.find('14.02').sysMd5, '2acc318d7cafb18d7898754c8a97e2da');
+    assert.strictEqual(catalog.find('14.02').recMd5, '6abfe48f2d592e10d4977757fa9c87ee');
+    assert.match(catalog.find('14.02').sysUrl, /archive\.midnightchannel\.net\/SonyPS\/Firmware\/download\/2acc318d7cafb18d7898754c8a97e2da\//);
+    assert.strictEqual(catalog.find('14.04').sysMd5, '926ea9e11965cd77fb7bcdf5581c8301');
+    assert.strictEqual(catalog.find('14.04').recMd5, 'ed29d3d1f7242020d799a46e490873d1');
   });
 
   check('version normalization accepts loose input', () => {
@@ -75,7 +80,8 @@ async function checkAsync(name, fn) {
 
   check('version compare is numeric, not lexical', () => {
     assert.strictEqual(compare('9.60', '10.00'), -1);
-    assert.strictEqual(compare('14.00', '14.04'), -1);
+    assert.strictEqual(compare('14.00', '14.02'), -1);
+    assert.strictEqual(compare('14.02', '14.04'), -1);
     assert.strictEqual(compare('13.04', '13.52'), -1);
     assert.strictEqual(compare('12.50', '12.5'), 0);
     assert.strictEqual(compare('11.00', '11.50'), -1);

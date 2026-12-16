@@ -35,8 +35,8 @@
     <h2 style="margin-top:0">Updating does not delete your games, your FPKGs or your saves.</h2>
     <p>A system update replaces the OS. It does <b>not</b> initialize the drive. Your installed games, your homebrew
     <code>.pkg</code> apps, your captures and every save file stay exactly where they are.</p>
-    <p style="margin-bottom:0">What changes is only the <b>jailbreak state</b>: on 14.00 you start un-jailbroken, so fake-signed
-    (FPKG) content shows a <b>padlock</b> and won't start — until you run the exploit again. Then it all works again, same
+    <p style="margin-bottom:0">What changes is only the <b>jailbreak state</b>: after the move from 14.00 to 14.02, the PS4 starts un-jailbroken, so fake-signed
+    (FPKG) content may show a <b>padlock</b> and won't start — until you run the 14.02 browser exploit again. Then it all works again, same
     games, same saves, no reinstalling.</p>
   </section>
 
@@ -51,15 +51,13 @@
   </section>
 
   <section class="card warn" style="border-left:4px solid var(--warn)">
-    <h2>The one real gotcha: your own Update Blocker</h2>
-    <p>If you ever ran the <b>Update Blocker</b> (or let GoldHEN block updates), the console may refuse or ignore the USB
-    update, or offer Sony's 14.04 that it already downloaded in the background.</p>
+    <h2>Before USB: check which update blocker you used</h2>
+    <p>Turn off automatic system downloads, clear any pending update in <b>Notifications</b> (highlight → OPTIONS → Delete), and keep the PS4 offline during the update. Do not accept the online offer for 14.04.</p>
     <ol class="steps2">
-      <li>Check <b>Notifications</b> for a pending update and delete it (highlight → Options → Delete).</li>
-      <li>Try the USB update again — a blocker normally only blocks <i>auto-download</i>, not USB installs.</li>
-      <li>Still refuses? In the host page's <b>tools</b> section run <span class="pill2">Enable Updates</span> — it's the official undo for the blocker. Then update from USB.</li>
-      <li>Still refuses? FTP into the console and look inside <code>/update</code>: delete <code>PS4UPDATE.PUP</code> and any <code>PS4UPDATE.PUP*</code> <b>folders</b> sitting there, reboot, retry.</li>
-      <li>After 14.00 is installed, run <b>Disable Updates</b> again so it never grabs 14.02/14.04.</li>
+      <li>If you ran WebKitty's separate <b>Disable Updates</b> payload, or aren't sure, stop and ask before installing. It may leave placeholder files under <code>/update</code>; this project has not verified that the bundled <b>Enable Updates</b> payload removes them all.</li>
+      <li>Do not run an unverified enabler or manually delete anything under <code>/update</code> over FTP.</li>
+      <li>After the 14.02 SYS update, re-run the browser jailbreak and turn GoldHEN's built-in <b>Settings → GoldHEN → Update Blocker</b> back on. Keep automatic system downloads off too.</li>
+      <li>If the USB option is missing and you never used that separate payload, check the file, folder names, and stick format first.</li>
     </ol>
   </section>
 
@@ -67,11 +65,11 @@
     <h2>The full order, once</h2>
     <ol class="steps2">
       <li><b>Maybe:</b> back up saves to USB.</li>
-      <li>Update to 14.00 via USB — data stays.</li>
+      <li>Update from 14.00 to 14.02 with the SYS PUP via USB — data stays.</li>
       <li>Games and FPKGs show padlocks. That is expected, not damage.</li>
-      <li><b>Jailbreak again</b> with the host page (GoldHEN → Start).</li>
+      <li><b>Jailbreak again</b> on 14.02 with WebKitty / Afterglow (GoldHEN 2.4b18.14 → Start).</li>
       <li>Padlocks disappear, games launch. If icons are missing or weird, run <span class="pill2">Database Rebuilder</span> from the host tools.</li>
-      <li>Turn <b>Update Blocker</b> back on. Done — nothing else to change.</li>
+      <li>Turn GoldHEN's built-in <b>Settings → GoldHEN → Update Blocker</b> back on. Done — nothing else to change.</li>
     </ol>
   </section>
 

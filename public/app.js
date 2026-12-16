@@ -313,7 +313,7 @@ async function checkCurrent() {
       if (info.chain) lines.push(`Chain: ${esc(info.chain)}`);
       if (info.goldhen) lines.push(`GoldHEN: ${esc(info.goldhen)}`);
       lines.push(`Highest jailbreakable right now: ${esc(info.max)} — do not update past it.`);
-      if (state.latest && fw.version === state.latest) lines.push(`You are on the newest PSN firmware. Turn on Update Blocker immediately.`);
+      if (state.latest && fw.version === state.latest) lines.push(`You are on the newest PSN firmware. If you want to stay here, enable GoldHEN's built-in Update Blocker and keep Automatic Downloads off.`);
       else if (state.latest) lines.push(`You are behind the newest PSN firmware (${esc(state.latest)}). Staying put is safer than updating.`);
       else lines.push(`${esc(info.max)} is the ceiling. Staying put is safer than updating.`);
     } else {
@@ -338,11 +338,9 @@ function impKind() {
 }
 
 /* ── pick files: works with or without a server ──
-   1. hash the file locally (Web Worker, streaming) — proves it is the right PUP,
-      live, with no upload and no network at all
-   2. if a PSUM server is there, also upload it so it lands in ./downloads
-   3. if there isn't, offer the file back as a download named PS4UPDATE.PUP,
-      ready to drop on the USB stick */
+   1. hash locally (Web Worker, streaming) and compare with the catalogue; no upload
+   2. if a PSUM server is there, upload the file so it lands in ./downloads
+   3. in static mode, offer an install-named copy only for a supported SYS match */
 function verifyInBrowser(file, onProgress) {
   return new Promise((resolve, reject) => {
     let worker;
@@ -411,21 +409,27 @@ async function uploadFile(file) {
     const claimed = wantsVersion ? staticFirmwares('').find((f) => f.version === String(wantsVersion)) : null;
     const expected = match ? (match.kind === 'rec' ? match.fw.recMd5 : match.fw.sysMd5) : claimed ? (impKind() === 'rec' ? claimed.recMd5 : claimed.sysMd5) : null;
     const matches = expected ? expected.toLowerCase() === local.md5 : null;
+    const supportedSys = Boolean(match && match.kind === 'sys' && match.fw.jailbreak === true);
+    const recoveryPup = Boolean(match && match.kind === 'rec');
+    const unsupportedSys = Boolean(match && match.kind === 'sys' && match.fw.jailbreak !== true);
+    const resultClass = supportedSys ? 'good' : match ? 'warn' : matches === false ? 'bad' : '';
 
     const lines = [];
     lines.push(`<b>${esc(file.name)}</b> · ${humanSize(local.bytes)}`);
     lines.push(`md5 <code>${esc(local.md5)}</code>`);
     if (match) {
-      lines.push(`✅ <b>This is the real ${esc(match.version)} ${match.kind.toUpperCase()} PUP.</b> The hash matches the archive exactly, so the file is complete and genuine.`);
+      lines.push(`✅ <b>MD5 matches the catalogue-listed ${esc(match.version)} ${match.kind.toUpperCase()} PUP.</b> This is a match to the archived hash reference, not a Sony signature check.`);
+      if (recoveryPup) lines.push('⚠ This is REC, not the normal update. Do not use it for this job; recovery with Initialize can wipe data.');
+      else if (unsupportedSys) lines.push(`⚠ The catalogue lists no public jailbreak for ${esc(match.version)}. Do not install it if you want homebrew.`);
     } else if (matches === false) {
-      lines.push(`❌ <b>Not ${esc(claimed ? claimed.version : wantsVersion)} ${impKind().toUpperCase()}.</b> That version's md5 is <code>${esc(expected)}</code>. This file is either a different version, a partial/corrupt download, or not a PS4 PUP.`);
+      lines.push(`❌ <b>Not ${esc(claimed ? claimed.version : wantsVersion)} ${impKind().toUpperCase()}.</b> That version's md5 is <code>${esc(expected)}</code>. This file may be a different version, a partial/corrupt download, or not a PS4 PUP.`);
       const guess = catalogueMatch(local.md5);
       if (guess) lines.push(`It <i>does</i> match ${esc(guess.version)} ${guess.kind.toUpperCase()}.`);
     } else {
       lines.push('⚠ No catalogue hash to compare against, so treat it as unverified. Cross-check it on the archive page before flashing.');
     }
-    out.className = `result ${match ? 'good' : matches === false ? 'bad' : ''}`;
-    bar.className = `bar ${match ? 'good' : matches === false ? 'bad' : ''}`;
+    out.className = `result ${resultClass}`;
+    bar.className = `bar ${resultClass}`;
     bar.style.width = '100%';
     out.innerHTML = lines.join('<br>');
 
@@ -437,28 +441,38 @@ async function uploadFile(file) {
     if (STATIC_MODE) {
       const dl = document.createElement('div');
       dl.style.marginTop = '10px';
-      const a = document.createElement('a');
-      a.className = 'btn small';
-      a.href = URL.createObjectURL(file);
-      a.download = 'PS4UPDATE.PUP';
-      a.textContent = 'save it back as PS4UPDATE.PUP';
-      dl.appendChild(a);
-      const hint = document.createElement('div');
-      hint.className = 'muted tiny';
-      hint.style.marginTop = '8px';
-      hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy that file to the stick as <code>PS4/UPDATE/PS4UPDATE.PUP</code>. ' +
-        'Once it is on the stick, <a href="check.html"><b>check it straight from the stick →</b></a> — same hash test, so a bad copy gets caught before the console does. ' +
-        'To have PSUM store and deliver it for you, run <code>npm start</code>.';
-      dl.appendChild(hint);
-      const stick = document.createElement('a');
-      stick.className = 'btn ghost small';
-      stick.style.marginTop = '10px';
-      stick.style.display = 'inline-block';
-      stick.href = 'check.html';
-      stick.textContent = 'I put it on the USB stick — check it there';
-      dl.appendChild(stick);
+      if (supportedSys) {
+        const a = document.createElement('a');
+        a.className = 'btn small';
+        a.href = URL.createObjectURL(file);
+        a.download = 'PS4UPDATE.PUP';
+        a.textContent = 'save supported SYS as PS4UPDATE.PUP';
+        dl.appendChild(a);
+        const stick = document.createElement('a');
+        stick.className = 'btn ghost small';
+        stick.style.marginTop = '10px';
+        stick.style.display = 'inline-block';
+        stick.href = 'check.html';
+        stick.textContent = 'I put it on the USB stick — check it there';
+        dl.appendChild(stick);
+        const hint = document.createElement('div');
+        hint.className = 'muted tiny';
+        hint.style.marginTop = '8px';
+        hint.innerHTML = 'This page has no server, so nothing was uploaded. Copy the supported SYS file to <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then check it from the stick.';
+        dl.appendChild(hint);
+      } else {
+        const hint = document.createElement('div');
+        hint.className = 'muted tiny';
+        hint.style.marginTop = '8px';
+        hint.textContent = recoveryPup
+          ? 'No install-name copy is offered for a REC recovery image. Get the matching SYS PUP for a normal update.'
+          : unsupportedSys
+          ? 'No install-name copy is offered because this SYS version has no public jailbreak.'
+          : 'No install-name copy is offered because the hash is unverified. Confirm it against a trusted reference first.';
+        dl.appendChild(hint);
+      }
       out.appendChild(dl);
-      toast('Verified in your browser — genuine PUP', 'good');
+      toast(supportedSys ? 'Supported SYS MD5 match in your browser' : recoveryPup ? 'REC match — not a normal update' : unsupportedSys ? 'SYS match, but no public jailbreak' : matches === false ? 'This is not the requested PUP' : 'No catalogue MD5 is available to verify this file', supportedSys ? 'good' : matches === false ? 'bad' : '');
       return;
     }
 
@@ -534,29 +548,37 @@ async function serverImport(file, out, bar, keepHtml) {
 function showImportResult(d, keepHtml) {
   const out = $('#impOut');
   const bar = $('#impBar');
-  const good = d.ok === true;
+  const fw = d.version ? staticFirmwares('').find((f) => f.version === String(d.version)) : null;
+  const matched = d.verified === true;
+  const mismatch = d.verified === false;
+  const recovery = matched && d.kind === 'rec';
+  const unsupportedSys = matched && d.kind === 'sys' && (!fw || fw.jailbreak !== true);
+  const good = matched && d.kind === 'sys' && fw && fw.jailbreak === true;
+  const resultClass = good ? 'good' : recovery || unsupportedSys ? 'warn' : mismatch ? 'bad' : '';
   out.classList.remove('hidden');
-  out.className = `result ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
-  bar.className = `bar ${good ? 'good' : d.verified === false ? 'bad' : ''}`;
+  out.className = `result ${resultClass}`;
+  bar.className = `bar ${resultClass}`;
   bar.style.width = '100%';
 
   const lines = [];
   if (d.version) {
-    lines.push(`<b>Detected: ${esc(d.version)} ${esc((d.kind || 'sys').toUpperCase())}</b> ${d.inferredFromHash ? '<span class="badge ok">matched by hash</span>' : d.verified === true ? '<span class="badge ok">md5 verified</span>' : d.verified === false ? '<span class="badge no">md5 mismatch</span>' : '<span class="badge warn">unverified</span>'}`);
+    lines.push(`<b>Detected: ${esc(d.version)} ${esc((d.kind || 'sys').toUpperCase())}</b> ${d.inferredFromHash ? '<span class="badge ok">matched by hash</span>' : d.verified === true ? '<span class="badge ok">MD5 match</span>' : d.verified === false ? '<span class="badge no">MD5 mismatch</span>' : '<span class="badge warn">unverified</span>'}`);
   } else {
     lines.push('<b>Version not recognised</b> <span class="badge warn">unverified</span>');
   }
   lines.push(`saved as <code>${esc(d.name)}</code> · ${esc(d.sizeHuman)} · md5 <code>${esc(d.md5)}</code>`);
-  if (d.expectedMd5 && d.verified === false) lines.push(`catalogue md5 for that version: <code>${esc(d.expectedMd5)}</code>`);
+  if (d.expectedMd5 && mismatch) lines.push(`catalogue md5 for that version: <code>${esc(d.expectedMd5)}</code>`);
+  if (recovery) lines.push('⚠ This is REC, not a normal update. Recovery with Initialize can wipe data; do not use it for this job.');
+  if (unsupportedSys) lines.push('⚠ This SYS version has no public jailbreak in the catalogue. Do not install it if you want public homebrew.');
   if (d.warnings && d.warnings.length) {
     lines.push('');
     d.warnings.forEach((w) => lines.push(`⚠ ${esc(w)}`));
   }
   lines.push('');
-  lines.push(good ? '✅ Good file. Next: <b>Deliver to PS4</b> tab (USB, FTP) — or go straight to Settings → System Software Update.' : 'Do not flash that file as-is.');
+  lines.push(good ? '✅ The file matches the catalogue-listed SYS MD5. Use the normal USB update path; never use REC or Safe Mode Initialize.' : recovery ? '⚠ Do not install this REC file for a normal update.' : unsupportedSys ? '⚠ Do not install this firmware if you want a public jailbreak.' : mismatch ? '❌ Do not install: the file does not match the expected MD5.' : '⚠ No catalogue MD5 is available. Do not install until you independently confirm the file.');
   const html = lines.join('<br>');
   out.innerHTML = keepHtml ? `${keepHtml}<hr style="border:none;border-top:1px solid #223052;margin:12px 0">${html}` : html;
-  toast(good ? 'PUP imported and verified' : 'PUP imported, but look at the warnings', good ? 'good' : 'bad');
+  toast(good ? 'Supported SYS PUP matches the catalogue MD5' : recovery ? 'REC match — not a normal update' : unsupportedSys ? 'SYS match, but no public jailbreak' : mismatch ? 'PUP imported, but MD5 mismatch' : 'PUP imported, but no catalogue MD5 is available', good ? 'good' : mismatch ? 'bad' : '');
 }
 
 async function importPath() {
@@ -916,7 +938,7 @@ $('#upGo').addEventListener('click', async () => {
     bar.style.width = '100%';
     out.className = 'result good';
     out.innerHTML = `Uploaded to <code>${esc(data.remotePath)}</code> · ${humanSize(data.bytes)} in ${(data.elapsedMs / 1000).toFixed(1)}s.` +
-      (data.listing ? `<br><br>Connection is alive — PSUM then go to the console: <b>Settings → System Software Update</b> / Safe Mode → <b>Update System Software</b> when the console asks for a storage device. Firmware is <b>not</b> installed by FTP itself.` : '');
+      (data.listing ? `<br><br>Connection is alive — then use the PS4's normal <b>Settings → System Software Update → Update from USB Storage Device</b> path. FTP only copied the file; do not use REC or Safe Mode Initialize/Reinstall.` : '');
   } catch (e) {
     clearInterval(tick);
     bar.className = 'bar bad';

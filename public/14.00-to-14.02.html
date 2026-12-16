@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSUM — 14.00 to 14.02: should you?</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  .callout { border-left:4px solid var(--warn); }
+  .fact { display:flex; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .fact:last-child { border-bottom:0; }
+  .fact .ico { flex:0 0 auto; }
+  .hash { overflow-wrap:anywhere; }
+  .source { font-size:12.5px; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">PS<span>UM</span></div>
+    <div class="tagline">14.00 → 14.02<br><small>honest answer before the one-way update</small></div>
+  </div>
+  <div class="topbar-right">
+    <a class="pill" href="index.html">PSUM home</a>
+    <a class="pill good" href="update.html">▶ show me the easy steps</a>
+  </div>
+</header>
+<main>
+  <section class="card callout">
+    <h2 style="margin-top:0">Short answer: you do not need to update just to keep the jailbreak.</h2>
+    <p><b>14.00 already has a public browser jailbreak.</b> 14.02 also has one (WebKitty / Afterglow with GoldHEN 2.4b18.14). If everything you need works on 14.00, staying there is the safer, simpler choice.</p>
+    <p style="margin-bottom:0">If you specifically need 14.02, a normal <b>SYS</b> update from USB is the data-preserving route. It is one-way: a PS4 cannot downgrade. <b>Do not accept 14.04</b> from the online updater if you want homebrew; there is no public jailbreak for 14.04. Private demo screenshots are not a public jailbreak release.</p>
+  </section>
+
+  <section class="card">
+    <h2>What the versions mean for you</h2>
+    <div class="fact"><span class="ico">✅</span><div><b>14.00 — your current version</b><br><span class="muted">Public browser jailbreak. If it already does what you need, no reason to move just for GoldHEN.</span></div></div>
+    <div class="fact"><span class="ico">✅</span><div><b>14.02 — your requested target</b><br><span class="muted">Public browser jailbreak; WebKitty lists support through 14.02 and bundles GoldHEN 2.4b18.14. Re-run the jailbreak after every full reboot.</span></div></div>
+    <div class="fact"><span class="ico">🚫</span><div><b>14.04 — avoid if you want public homebrew</b><br><span class="muted">No public exploit/GoldHEN chain is released for it. A private demonstration does not give you a public host you can use.</span></div></div>
+  </section>
+
+  <section class="card">
+    <h2>If you choose 14.02: check the file before you touch the PS4</h2>
+    <p>Download the <b>SYS</b> update (about 480 MB), not REC. The archive and PS4 Developer Wiki list this expected MD5 for the 14.02 SYS file:</p>
+    <div class="row">
+      <code class="hash">2acc318d7cafb18d7898754c8a97e2da</code>
+      <button class="btn small" data-copy="2acc318d7cafb18d7898754c8a97e2da">copy MD5</button>
+    </div>
+    <p class="muted tiny">The archive listing and PS4 Developer Wiki agree on this MD5; PSUM has not downloaded and independently re-hashed the PUP binary. You can download from the archival mirror or paste the URL into PSUM's Download PUP tab. Check the file in <a href="check.html">the USB-stick checker</a> — it should match the listed 14.02 SYS entry.</p>
+    <div class="row">
+      <a class="btn primary" href="https://archive.midnightchannel.net/SonyPS/Firmware/download/2acc318d7cafb18d7898754c8a97e2da/PS4SYS_CRC%5B469C3D1E%5D_PS4UPDATE.PUP" target="_blank" rel="noopener">Download 14.02 SYS PUP →</a>
+      <a class="btn ghost" href="https://www.psdevwiki.com/ps4/System_Software" target="_blank" rel="noopener">check the firmware hash reference</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>What stays and what changes</h2>
+    <div class="fact"><span class="ico">✅</span><div><b>SYS update:</b> your games, saves, screenshots and accounts stay. If the saves matter, back them up first as cheap insurance.</div></div>
+    <div class="fact"><span class="ico">🔒</span><div><b>After the restart:</b> GoldHEN is unloaded, so homebrew may show padlocks until you run the browser jailbreak again. The apps and saves are still there.</div></div>
+    <div class="fact"><span class="ico">🚫</span><div><b>REC / Initialize:</b> recovery is for a full reinstall. Safe Mode “Initialize PS4 (Reinstall System Software)” wipes user data. Do not choose it for this update.</div></div>
+    <div class="fact"><span class="ico">↩</span><div><b>Downgrade:</b> not possible through the PS4 updater. Once you leave 14.00, you cannot go back to it.</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Easy path</h2>
+    <p class="muted tiny" style="margin-top:0">Before starting: turn off automatic system downloads, delete any pending update in Notifications, and keep the PS4 offline during installation. If you ran WebKitty's separate <b>Disable Updates</b> payload (not just GoldHEN's Settings toggle), or aren't sure, stop and ask first: it can leave placeholders under <code>/update</code>, and PSUM has not verified that the bundled <b>Enable Updates</b> payload removes all of them. Do not run it blindly or delete anything there over FTP.</p>
+    <ol class="steps2">
+      <li>On the PS4, confirm <b>Settings → System → System Information</b> says 14.00. If it says something else, stop and tell me the exact number.</li>
+      <li>Use the <b>14.02 SYS</b> PUP above. Check its MD5 is <code>2acc318d7cafb18d7898754c8a97e2da</code>; never use the ~1 GB REC file.</li>
+      <li>In Windows File Explorer, open the USB drive (F: in your case). At its top level create <code>PS4</code>, open it, and create <code>UPDATE</code>. If either folder exists in lower/mixed case, rename it to uppercase (if needed, rename it to a temporary name first, then to <code>PS4</code> or <code>UPDATE</code>); do not create duplicates. Copy in the PUP as <code>PS4UPDATE.PUP</code>, replace the old file, and keep only one PUP. Final path: <code>F:\PS4\UPDATE\PS4UPDATE.PUP</code> (all caps, with your drive letter).</li>
+      <li>Use <b><a href="check.html">check my stick</a></b> before ejecting. The checker reads the file locally; nothing is uploaded.</li>
+      <li>On the PS4 use <b>Settings → System Software Update → Update from USB Storage Device</b>. Accept the update and leave the stick in until it finishes. Never choose Initialize/Reinstall.</li>
+      <li>After it boots, confirm it says <b>14.02</b>. Then use the PS4 browser with the PSUM/WebKitty host, choose <b>GoldHEN 2.4b18.14</b>, and press <b>Start</b>. Once GoldHEN is back, turn on its built-in <b>Settings → GoldHEN → Update Blocker</b> and keep automatic system downloads off.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Sources checked for this page</h2>
+    <p class="source muted">WebKitty's current compatibility table lists the public chain through 14.02: <a href="https://github.com/ArabPixel/WebKitty" target="_blank" rel="noopener">ArabPixel/WebKitty</a>. The <a href="https://github.com/GoldHEN/GoldHEN/issues/441" target="_blank" rel="noopener">GoldHEN project discussion for 14.04</a> says there is no public exploit chain released; the page treats private demonstrations as unverified for normal users. PUP hashes are cross-checked against <a href="https://www.psdevwiki.com/ps4/System_Software" target="_blank" rel="noopener">PS4 Developer Wiki</a>.</p>
+  </section>
+</main>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', async function () {
+    var original = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'copied'; }
+    catch (e) { b.textContent = b.dataset.copy; }
+    setTimeout(function () { b.textContent = original; }, 1500);
+  });
+});
+</script>
+</body>
+</html>

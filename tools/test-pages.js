@@ -6,6 +6,7 @@
 //   • every page loads without a script error and every local asset it references exists
 //   • the dashboard reaches its "static preview" mode and still renders the firmware table
 //   • check.html hashes a PUP from the stick end to end and never calls the network
+//   • the static importer only offers an install-named copy for a supported SYS match
 //   • the root splash and the checker are linked from the places a user would look
 //
 // jsdom is only needed for this test, so it is not a dependency:
@@ -119,7 +120,7 @@ async function loadPage(base, page, { workersOff = true } = {}) {
   const base = `http://127.0.0.1:${PORT}/`;
 
   /* ── every page loads clean ── */
-  const pages = ['index.html', 'update.html', 'check.html', 'after-update.html', '13.52-to-14.00.html'];
+  const pages = ['index.html', 'update.html', 'check.html', 'after-update.html', '13.52-to-14.00.html', '14.00-to-14.02.html'];
   for (const page of pages) {
     const { window, errors, scripts } = await loadPage(base, page);
     await new Promise((r) => setTimeout(r, 400));
@@ -137,12 +138,40 @@ async function loadPage(base, page, { workersOff = true } = {}) {
     const rows = d.querySelectorAll('#fwTable tbody tr').length;
     expect('dashboard reaches static preview mode', !!d.querySelector('.staticbar'), 'no .staticbar banner');
     expect('dashboard renders the firmware list offline', rows >= 20, `${rows} rows`);
+    const fw1402 = window.PSUM_STATIC.firmwares.find((f) => f.version === '14.02');
+    const fw1404 = window.PSUM_STATIC.firmwares.find((f) => f.version === '14.04');
+    expect('static catalogue has the listed 14.02 SYS hash', fw1402.sysMd5 === '2acc318d7cafb18d7898754c8a97e2da', fw1402.sysMd5);
+    expect('static catalogue marks 14.04 as not publicly jailbreakable', fw1404.jailbreak === false, String(fw1404.jailbreak));
     expect('dashboard says which tab checks the stick', !!d.querySelector('a[href="check.html"]'));
     expect('dashboard has no script errors', errors.length === 0, errors.join(' | '));
 
     // the "check my stick" link must actually be a one-click find from the topbar
     const topbarLink = d.querySelector('.topbar a[href="check.html"]');
     expect('topbar has a check-my-stick shortcut', !!topbarLink);
+
+    // The static PUP importer must not offer an install-named copy for REC or unsupported SYS.
+    window.Worker = class {
+      postMessage({ file }) {
+        setTimeout(() => this.onmessage({ data: { type: 'done', md5: file.testMd5, bytes: file.size } }), 0);
+      }
+      terminate() {}
+    };
+    const impOut = d.querySelector('#impOut');
+    async function fakeImport(md5) {
+      await window.__testUpload({ name: 'source.pup', size: 503 * 1024 * 1024, testMd5: md5 });
+      return impOut;
+    }
+    let importOut = await fakeImport(fw1402.sysMd5);
+    expect('static importer offers install-named copy for supported 14.02 SYS', !!importOut.querySelector('a[download="PS4UPDATE.PUP"]'));
+    importOut = await fakeImport(fw1404.sysMd5);
+    expect('static importer warns for unsupported 14.04 SYS', /no public jailbreak/i.test(importOut.textContent));
+    expect('static importer offers no install-named 14.04 copy', !importOut.querySelector('a[download="PS4UPDATE.PUP"]'));
+    importOut = await fakeImport(fw1402.recMd5);
+    expect('static importer warns that REC is not a normal update', /not the normal update/i.test(importOut.textContent));
+    expect('static importer offers no install-named REC copy', !importOut.querySelector('a[download="PS4UPDATE.PUP"]'));
+    importOut = await fakeImport('00000000000000000000000000000000');
+    expect('static importer leaves unknown hashes unverified and offers no install copy', /unverified/i.test(importOut.textContent) && !importOut.querySelector('a[download="PS4UPDATE.PUP"]'));
+
     window.close();
   }
 
@@ -169,7 +198,7 @@ async function loadPage(base, page, { workersOff = true } = {}) {
     await window.__checkFile(file);
     await new Promise((r) => setTimeout(r, 300));
     const out = d.querySelector('#ckOut');
-    expect('check.html says ✅ for a genuine 14.00 SYS file', /This is the real 14\.00 SYS PUP/.test(out.textContent), out.textContent.slice(0, 140));
+    expect('check.html shows a listed 14.00 SYS MD5 match', /MD5 matches the listed 14\.00 SYS PUP/.test(out.textContent), out.textContent.slice(0, 140));
     expect('check.html picked a file without the page lying about a server', !d.querySelector('.staticbar'));
     expect('check.html has no script errors', errors.length === 0, errors.join(' | '));
     window.close();
@@ -181,7 +210,15 @@ async function loadPage(base, page, { workersOff = true } = {}) {
     expect('root splash links to the stick checker', /href="public\/check\.html"/.test(html));
     const upd = fs.readFileSync(path.join(PUB, 'update.html'), 'utf8');
     expect('update.html links to the stick checker', /href="check\.html"/.test(upd));
-    expect('update.html carries the official 14.00 SYS link', /0Rg0CZTC#DT9EoUqPQTAN/.test(upd));
+    expect('update.html is aimed at the requested 14.02 update', /14\.02/.test(upd) && /2acc318d7cafb18d7898754c8a97e2da/.test(upd));
+    expect('update.html includes the historical 14.02 SYS PUP URL', /PS4SYS_CRC%5B469C3D1E%5D_PS4UPDATE\.PUP/.test(upd));
+    expect('update.html removed stale MEGA key troubleshooting', !/Wrong key length|mega\.nz\/file/.test(upd));
+    expect('update.html warns persistent blocker cleanup is unverified', /Disable Updates[\s\S]*not been verified/.test(upd));
+    const checker = fs.readFileSync(path.join(PUB, 'check.html'), 'utf8');
+    expect('checker says it cannot inspect folders and states the one-way warning', /cannot see[\s\S]*folders/.test(checker) && /one-way/.test(checker) && /Initialize PS4/.test(checker));
+    const decision = fs.readFileSync(path.join(PUB, '14.00-to-14.02.html'), 'utf8');
+    expect('decision page discloses that PSUM did not independently hash the PUP', /has not downloaded and independently re-hashed/.test(decision));
+    expect('new decision page links to the 14.02 steps', fs.existsSync(path.join(PUB, '14.00-to-14.02.html')) && /14\.02/.test(decision));
   }
 
   srv.close();

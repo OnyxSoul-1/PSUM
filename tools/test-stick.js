@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Opt-in DOM test for the "check my USB stick" page (public/check.html).
 //
-// It simulates exactly the user's situation: a PS4UPDATE.PUP sitting in F:\PS4\UPDATE\,
-// picked in the browser with no server anywhere. Four cases:
+// It exercises the same browser flow with small synthetic buffers. It does not contain
+// or authenticate any real PUP; the tests inject each buffer's digest into a test-only catalogue row.
+// Six cases:
 //
-//   1. the genuine 14.00 SYS file       -> ✅ green, "good to install", next-steps link
-//   2. the same bytes named .PUP.PUP     -> still ✅ on content, ✖ on the name, offers rename
-//   3. a bogus / half-downloaded file    -> ❌ red, "do not put this on the console"
-//   4. the genuine 14.00 REC file        -> ⚠ amber, "this is the recovery image"
+//   1. a buffer mapped to the 14.00 SYS hash -> ✅ green and next-steps link
+//   2. same test buffer named .PUP.PUP        -> content matches, name fails, offers rename
+//   3. an unmatched buffer                    -> ❌ red, don't install until identified
+//   4. a buffer mapped to the 14.00 REC hash -> ⚠ amber, not a normal update
+//   5. a buffer mapped to 14.02 SYS          -> ✅ green, supported target
+//   6. a buffer mapped to 14.04 SYS          -> ⚠ amber, no public jailbreak
 //
 // jsdom is only needed for this test, so it is not a dependency. Install it on demand:
 //
@@ -102,39 +105,63 @@ function expect(label, cond, detail) {
     await new Promise((r) => setTimeout(r, 250));
   }
 
-  /* the catalogue must be honest out of the box */
+  /* the catalogue hash/status entries are populated */
   const fw1400 = window.PSUM_STATIC.firmwares.find((f) => f.version === '14.00');
-  expect('check.html ships with the real 14.00 SYS md5', fw1400.sysMd5 === '8b844e5e5bb63ed19ef64b8971b400b0', fw1400.sysMd5);
-  expect('check.html ships with the real 14.00 REC md5', fw1400.recMd5 === 'f6a3206393b32855b8bf533cc5a4d29a', fw1400.recMd5);
+  const fw1402 = window.PSUM_STATIC.firmwares.find((f) => f.version === '14.02');
+  const fw1404 = window.PSUM_STATIC.firmwares.find((f) => f.version === '14.04');
+  expect('catalogue lists the expected 14.00 SYS MD5', fw1400.sysMd5 === '8b844e5e5bb63ed19ef64b8971b400b0', fw1400.sysMd5);
+  expect('catalogue lists the expected 14.00 REC MD5', fw1400.recMd5 === 'f6a3206393b32855b8bf533cc5a4d29a', fw1400.recMd5);
+  expect('catalogue lists the expected 14.02 SYS MD5', fw1402.sysMd5 === '2acc318d7cafb18d7898754c8a97e2da', fw1402.sysMd5);
+  expect('catalogue lists the expected 14.02 REC MD5', fw1402.recMd5 === '6abfe48f2d592e10d4977757fa9c87ee', fw1402.recMd5);
+  expect('catalogue lists the expected 14.04 SYS MD5', fw1404.sysMd5 === '926ea9e11965cd77fb7bcdf5581c8301', fw1404.sysMd5);
+  expect('catalogue lists the expected 14.04 REC MD5', fw1404.recMd5 === 'ed29d3d1f7242020d799a46e490873d1', fw1404.recMd5);
+  expect('catalogue correctly marks 14.04 as not publicly jailbreakable', fw1404.jailbreak === false, String(fw1404.jailbreak));
 
   /* 1. the right file, the right name */
   const sys = crypto.randomBytes(64 * 1024);
   fw1400.sysMd5 = crypto.createHash('md5').update(sys).digest('hex');
   await run('PS4UPDATE.PUP', sys);
-  expect('1 genuine SYS + exact name → green verdict', /This is the real 14\.00 SYS PUP/.test(text()) && /good to install/.test(text()), text().slice(0, 160));
+  expect('1 synthetic 14.00 SYS hash match + exact name → green verdict', /MD5 matches the listed 14\.00 SYS PUP/.test(text()) && /supported target/.test(text()), text().slice(0, 160));
   expect('1 result panel is good, both ticks green', out.className.includes('good') && tick('#t1').includes('ok') && tick('#t2').includes('ok'), `${out.className} / ${tick('#t1')} / ${tick('#t2')}`);
   expect('1 offers the three-minutes-after-this link', /three minutes after this/.test(out.innerHTML));
   expect('1 nothing was uploaded or fetched', fetches === 0, `${fetches} fetch call(s)`);
 
   /* 2. right bytes, broken name */
   await run('PS4UPDATE.PUP.PUP', sys);
-  expect('2 genuine content, double extension → still green on content', /This is the real 14\.00 SYS PUP/.test(text()), text().slice(0, 160));
+  expect('2 synthetic content match, double extension → still green on content', /MD5 matches the listed 14\.00 SYS PUP/.test(text()), text().slice(0, 160));
   expect('2 name tick is red', tick('#t2').includes('bad'), tick('#t2'));
   expect('2 offers a correctly named copy', /save a correctly named copy/.test(out.innerHTML));
 
-  /* 3. not a firmware image at all */
+  /* 3. an unmatched buffer */
   await run('PS4UPDATE.PUP', crypto.randomBytes(48 * 1024));
-  expect('3 bogus file → red verdict, do not install', /not a genuine PS4 firmware image/.test(text()) && out.className.includes('bad'), text().slice(0, 160));
+  expect('3 unmatched buffer → red verdict, identify before install', /cannot identify this file from its listed hashes/.test(text()) && out.className.includes('bad'), text().slice(0, 160));
   expect('3 first tick is red', tick('#t1').includes('bad'), tick('#t1'));
-  expect('3 tells you the hash it should have', /8b844e5e5bb63ed19ef64b8971b400b0/.test(text()));
+  expect('3 tells you the 14.02 SYS hash it should have', /2acc318d7cafb18d7898754c8a97e2da/.test(text()));
 
-  /* 4. the recovery image, which is a genuine file but the wrong one to use */
+  /* 4. a buffer mapped to REC hash, which is wrong for a normal update */
   const rec = crypto.randomBytes(32 * 1024);
   fw1400.recMd5 = crypto.createHash('md5').update(rec).digest('hex');
   await run('PS4UPDATE.PUP', rec);
-  expect('4 genuine REC → amber, "not the one for a normal update"', /REC \(recovery\) PUP/.test(text()), text().slice(0, 160));
+  expect('4 REC hash match → amber, "not the one for a normal update"', /REC \(recovery\) PUP/.test(text()), text().slice(0, 160));
   expect('4 first tick is amber, not red', tick('#t1').includes('warn'), tick('#t1'));
   expect('4 warns that REC only serves Safe Mode Initialize', /wipes the console/.test(text()));
+
+  /* 5. the requested 14.02 SYS is in the public-jailbreak range */
+  const sys1402 = crypto.randomBytes(48 * 1024);
+  fw1402.sysMd5 = crypto.createHash('md5').update(sys1402).digest('hex');
+  await run('PS4UPDATE.PUP', sys1402);
+  expect('5 14.02 SYS hash match → green verdict', /MD5 matches the listed 14\.02 SYS PUP/.test(text()) && /supported target/.test(text()), text().slice(0, 160));
+  expect('5 14.02 supported SYS match gets the next-steps CTA', /three minutes after this/.test(out.innerHTML));
+
+  /* 6. a 14.04 SYS hash match is not an install recommendation for a jailbreak user */
+  const sys1404 = crypto.randomBytes(48 * 1024);
+  fw1404.sysMd5 = crypto.createHash('md5').update(sys1404).digest('hex');
+  await run('PS4UPDATE.PUP', sys1404);
+  expect('6 14.04 SYS hash match → amber, not an install recommendation', /listed 14\.04 SYS PUP/.test(text()) && /do not install this version/.test(text()), text().slice(0, 180));
+  expect('6 14.04 first tick is amber', tick('#t1').includes('warn'), tick('#t1'));
+  expect('6 14.04 offers no proceed-to-update button', !/three minutes after this/.test(out.innerHTML));
+  expect('6 14.04 warns that private demos are not a release', /private demo is not a public host/.test(text()));
+  expect('6 nothing was uploaded or fetched', fetches === 0, `${fetches} fetch call(s)`);
 
   const failed = results.filter((r) => !r[0]).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed\n`);

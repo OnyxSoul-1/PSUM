@@ -60,15 +60,14 @@
     <h2 style="margin-top:0">Plug the USB stick in and pick the file — that's the whole job.</h2>
     <p class="bigok" style="margin-bottom:6px">
       PSUM reads <code>PS4UPDATE.PUP</code> straight from the stick, hashes it <b>in your browser</b>
-      (nothing is uploaded anywhere, not even to PSUM), and compares it with the real 14.00 hash.
-      You get a straight answer: <b>good to install</b>, or <b>do not put this on your PS4</b>.
+      (nothing is uploaded anywhere, not even to PSUM), and compares it with the catalogue's listed SYS and REC MD5s.
+      It recognizes 14.00 and 14.02, and warns you about unsupported versions too.
     </p>
     <p class="muted" style="margin-bottom:0">
-      Your screenshot: <b>F:\PS4\UPDATE\PS4UPDATE.PUP</b> — 491,535 KB. That's 480 MB, exactly the size of the 14.00 SYS update.
-      Let's prove it's the real one.
+      For the 14.02 update, expect about 480 MB and this listed SYS hash: <code>2acc318d7cafb18d7898754c8a97e2da</code>. The archive and PS4 Developer Wiki agree; this project has not downloaded the PUP to recompute it.
     </p>
     <p class="muted tiny" style="margin-bottom:0;color:#ffd18a">One honest limit: the file dialog only hands the browser the <i>contents</i> of the file — it cannot see
-      <b>which folders on the stick it came from</b>. So this page proves the file is the right one; the <code>PS4\UPDATE\</code>
+      <b>which folders on the stick it came from</b>. So this page checks its contents against a listed hash; the <code>PS4\UPDATE\</code>
       folder check is the short list underneath, done with your own eyes (five seconds).</p>
   </section>
 
@@ -91,24 +90,25 @@
 
   <section class="card">
     <h2>The list Sony's updater actually cares about</h2>
-    <p class="muted" style="margin-bottom:2px">Four things, checked in this order. If all four are green, the stick is done and the console will take it.</p>
+    <p class="muted" style="margin-bottom:2px">Check these four in order. The page checks the selected file and filename; you must check the folders and USB format yourself. Stop if anything is wrong.</p>
     <ul class="checklist">
-      <li><span class="tick dim" id="t1">•</span><span><b>Right file.</b> Hash matches the archive's 14.00 SYS md5 <code>8b844e5e5bb63ed19ef64b8971b400b0</code> — proves it is complete and genuine, not a half-download and not a REC PUP.</span></li>
+      <li><span class="tick dim" id="t1">•</span><span><b>Right file.</b> The checker compares it with listed catalogue hashes. For the 14.02 SYS update, the expected MD5 is <code>2acc318d7cafb18d7898754c8a97e2da</code>; this distinguishes it from the known REC file.</span></li>
       <li><span class="tick dim" id="t2">•</span><span><b>Right name.</b> The file on the stick must be called exactly <code>PS4UPDATE.PUP</code> — not <code>PS4UPDATE.PUP.PUP</code>, not <code>PS4UPDATE(1).PUP</code>.</span></li>
-      <li><span class="tick dim" id="t3">•</span><span><b>Right folders.</b> <code>PS4\UPDATE\</code> in capitals, directly at the root of the stick — <code>F:\PS4\UPDATE\PS4UPDATE.PUP</code>, nothing in between.</span></li>
+      <li><span class="tick dim" id="t3">•</span><span><b>Right folders.</b> <code>PS4\UPDATE\</code> in capitals, directly at the root of the stick — <code>F:\PS4\UPDATE\PS4UPDATE.PUP</code>, nothing in between. This page cannot check folder spelling for you.</span></li>
       <li><span class="tick dim" id="t4">•</span><span><b>Right stick.</b> FAT32 or exFAT, one partition, and you know which drive letter it is (F: in your screenshot).</span></li>
     </ul>
     <p class="muted tiny" style="margin-bottom:0">The first one is the only one a computer can check for you — that's what the box above does. The other three you verify with your own eyes.</p>
   </section>
 
   <section class="card">
-    <h2>After it says ✅ — the next three minutes</h2>
+    <h2>After it says ✅ — pause, then continue</h2>
+    <p>The normal 14.02 SYS update keeps your data, but it is one-way: you cannot return to 14.00. Never use REC or Safe Mode <b>Initialize PS4 (Reinstall System Software)</b>.</p>
     <ol class="steps2">
       <li>Safely eject the stick (right-click the drive → <b>Eject</b>), then unplug it from the PC.</li>
       <li>Take any disc out of the PS4, plug the stick in, and go to <b>Settings → System Software Update</b> → <b>Update from USB Storage Device</b>.</li>
       <li>Accept it and let it run. <b>Do not</b> power off, unplug the stick or touch the console while it says “updating”. 5–15 minutes.</li>
     </ol>
-    <p class="muted tiny" style="margin-bottom:0">It restarts on 14.00, keeps every game, save and FPKG, and loses the jailbreak — normal, one visit to the host page brings it back.</p>
+    <p class="muted tiny" style="margin-bottom:0">For your 14.02 plan, it restarts on 14.02, keeps every game, save and FPKG with the SYS file, and unloads GoldHEN — normal, one visit to the host page brings it back.</p>
   </section>
 
   <section class="card warn" style="border-left:4px solid var(--warn)">
@@ -116,7 +116,7 @@
     <p style="margin-bottom:6px">Explorer hides file extensions by default. So a file that shows as <code>PS4UPDATE.PUP</code> can really be <code>PS4UPDATE.PUP.PUP</code>,
     and the PS4 says “no update file found” while you stare at a file that looks perfect.</p>
     <p class="muted" style="margin-bottom:0">Fix in 5 seconds: in Explorer open <b>View → Show → File name extensions</b>. The name must end in exactly one <code>.PUP</code>.
-    Double-check the same for the folders: <code>PS4</code> and <code>UPDATE</code> both in capitals — a file dropped in <code>F:\ps4\Update\</code> is invisible to the console.</p>
+    Set the folders to exactly <code>PS4</code> and <code>UPDATE</code> in capitals, directly under the USB drive. If a folder already exists as <code>ps4</code> or <code>Update</code>, rename it; if Windows refuses a case-only change, rename it temporarily first, then use the uppercase name.</p>
   </section>
 </main>
 

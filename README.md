@@ -20,9 +20,15 @@ and can push the file to a jailbroken PS4 over your LAN instead of you hunting f
 ```
 
 > **Read this once:** a PS4 cannot be downgraded. Firmware files are signed by Sony — any "modified PUP" is a brick.
-> Firmware is installed by the console's own updater (USB / Safe Mode), **not** by GoldHEN's Package Installer, which is
-> for `.pkg` games and homebrew. PSUM helps you find, verify and carry the file; it will not lie to you about what the
-> console will accept.
+> Use the normal **SYS** update from **Settings → System Software Update → Update from USB Storage Device**. Never use
+> REC or Safe Mode **Initialize PS4 (Reinstall System Software)** for this job; Initialize wipes user data. Firmware is
+> not installed by GoldHEN's Package Installer, which is for `.pkg` games and homebrew.
+
+> **Firmware snapshot (checked 2026-12-14):** the newest official PS4 release is **14.04**, but the public WebKitty/GoldHEN
+> ceiling is **14.02**. 14.04 has no public jailbreak release; private demo screenshots do not change that. If your PS4 is
+> already on 14.00, both 14.00 and 14.02 are publicly jailbreakable — moving to 14.02 is optional, not required just to
+> keep homebrew. If you choose to move, use the 14.02 **SYS** file, MD5 `2acc318d7cafb18d7898754c8a97e2da`, and do not
+> accept 14.04 from the online updater. A PS4 cannot downgrade. These 14.02/14.04 hashes match the archive and PS4 Developer Wiki listings; this change did not download and re-hash the PUP binaries.
 
 ---
 
@@ -55,7 +61,8 @@ Requirements: Node **20+**. No build step. Downloads go to `./downloads` (ignore
 
 **1 · Find firmware** — type your version (Settings → System → System Information). You get: can it be jailbroken,
 which exploit chain, which GoldHEN build, and the one rule that matters — *do not update past the jailbreak ceiling*
-(today: **14.02**). The table lists every archive firmware with MD5, size, status and chain.
+(public ceiling: **14.02**; latest official: **14.04**, which has no public jailbreak). The table lists archived firmware
+with MD5 where known, approximate size, status and chain.
 
 **2 · Add or download PUP** — the top card is for a file you **already have**: drop it in the browser (PC,
 laptop, phone — any device on your network), or point PSUM at a path on the machine (`/home/me/PS4UPDATE.PUP`,
@@ -64,16 +71,17 @@ catalogue, SYS or REC), warns about partial/oversized/wrong files, and files it 
 This is the fastest route when MEGA is blocked by your ISP.
 
 Picking a file always **hashes it in the browser first** (`public/md5.js` in a Web Worker, streaming — a 1 GB PUP never
-loads into memory and never touches the network), then matches the hash against the catalogue to say *"this is the real
-14.00 SYS PUP"* or *"not that version"*. With a server running it also stores the file in `./downloads`; without one
+loads into memory and never touches the network), then matches the hash against the catalogue to identify a file as a
+listed 14.02 SYS PUP or *"not that version"*. A catalogue-matched 14.04 SYS PUP is explicitly warned as unsupported for public homebrew.
+With a server running it also stores the file in `./downloads`; without one
 (GitHub Pages) it still verifies and offers the file back as `PS4UPDATE.PUP` for the USB stick.
 
 Raw-upload equivalent for terminals:
 
 ```bash
-curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.02&kind=sys"
 curl -X POST http://localhost:3000/api/import/path -H 'content-type: application/json' \
-     -d '{"path":"/home/me/PS4UPDATE.PUP","version":"14.00"}'
+     -d '{"path":"/home/me/PS4UPDATE.PUP","version":"14.02"}'
 ```
 
 Below that, **Download PUP** — paste a source link (a MEGA file **or folder** link, or a direct `http(s)` URL), pick SYS
@@ -155,7 +163,7 @@ npm run selftest
 
 `npm run selftest` runs 19 offline checks plus a browser-MD5 parity suite
 (`tools/test-md5.js`: `public/md5.js` against node's crypto on every awkward length, chunking and the RFC vectors),
-15 DOM checks on the USB-stick checker (`tools/test-stick.js`) and 21 on the static Pages copy
+27 DOM checks on the USB-stick checker (`tools/test-stick.js`) and 37 on the static Pages copy
 (`tools/test-pages.js` — serves `public/` with no API, loads every page, asserts no script errors and working fallback).
 The last two need jsdom, so they skip themselves when it is absent: `npm i --no-save jsdom && npm run test:stick` (or `test:pages`).
 The rest: catalogue ordering, version math (`9.60 < 10.00`, `12.5 == 12.50`), HTTP download + MD5 verify,
@@ -177,7 +185,7 @@ public/           UI (index.html, app.css, app.js, check.html) — no framework,
 public/host/      bundled WebKitty jailbreak host (AGPL-3.0, see LICENSE.WebKitty)
 tools/cli.js      `psum` CLI
 tools/selftest.js offline test suite
-tools/test-stick.js   DOM test: check.html's four verdicts (jsdom, opt-in)
+tools/test-stick.js   DOM test: SYS/REC, 14.02 and unsupported 14.04 verdicts (jsdom, opt-in)
 tools/test-pages.js   DOM test: every page on the static Pages copy (jsdom, opt-in)
 data/firmware.json the curated catalogue: versions, MD5s, sizes, chains
 ```
@@ -195,24 +203,23 @@ The jailbreak host under `/host/` is plain files and works there too.
 
 ## Step-by-step pages (bundled with the UI)
 
-- `/update.html` — the simple path: download in PSUM → copy to USB → Sony's updater → re-jailbreak. Everything else on
-  the site is optional.
+- `/update.html` — the short, safe path for the requested 14.00 → 14.02 USB update (SYS only, hash check, update-blocker preflight, then re-jailbreak).
+- `/14.00-to-14.02.html` — the honest "should I move?" answer: 14.00 is already jailbreakable, 14.02 is also supported, and moving is optional.
 - `/after-update.html` — what happens to games, FPKG apps, saves and the padlock; the Update Blocker gotcha.
-- `/13.52-to-14.00.html` — the longer "should you even do it" answer.
+- `/13.52-to-14.00.html` — the earlier route from 13.52 to 14.00, kept as historical context.
 - `/check.html` — **check the file you already put on the stick.** Pick `F:\PS4\UPDATE\PS4UPDATE.PUP` from the file
-  dialog; the page hashes it *in the browser* (Web Worker, streamed, nothing uploaded, works on Pages with no server)
-  and gives one of four answers: ✅ genuine 14.00 SYS → install it; ⚠ genuine REC → wrong image, don't use it for a
-  normal update; ⚠ right bytes but wrong filename → offers a correctly named copy; ❌ unknown hash → don't put it on the
-  console, with the size/hash of the real file for comparison. It cannot see folder names or drive letters — the page
-  says so and lists the `PS4\UPDATE` check separately.
+  dialog; the page hashes it *in the browser* (Web Worker, streamed, nothing uploaded, works on Pages with no server).
+  It recognizes the catalogue-listed 14.00 / 14.02 SYS and REC hashes; a hash matching an unsupported SYS such as 14.04 gets an amber
+  **do not install for public jailbreak** warning. It also catches a wrong filename and unknown/partial files. It cannot
+  see folder names or drive letters — the page says so and lists the `PS4\UPDATE` check separately.
 
 ## Honest limits
 
 - **No downgrade.** Ever. The console refuses older PUPs; nobody has a way around it.
 - **No unsigned/modified PUP install.** Sony's updater verifies signatures. Modified PUPs are not "custom firmware" —
   they are bricks.
-- **FTP is not an installer.** Uploading `PS4UPDATE.PUP` puts the file on the console; the install still goes through
-  the console's System Software Update / Safe Mode flow. GoldHEN's Package Installer only handles `.pkg`.
+- **FTP is not an installer.** Uploading `PS4UPDATE.PUP` only copies it. For this guide, install the normal SYS PUP through
+  **Settings → System Software Update → Update from USB Storage Device**; never choose Safe Mode Initialize/Reinstall. GoldHEN's Package Installer only handles `.pkg`.
 - **Catalogue MD5s come from the community archive.** Some rows didn't have a hash captured; PSUM says "no md5 to
   verify" (or warns) rather than pretending. Verify anything that matters on the archive page before flashing.
 - **`latestFromPsn` needs internet.** Offline, PSUM falls back to the catalogue and says `n/a` instead of inventing a
