@@ -120,6 +120,14 @@ api.get('/firmwares/:version/where', async (req, res) => {
   if (!fw) return res.status(404).json({ error: `No firmware "${req.params.version}"` });
   const latest = await latestFromPsn();
   const sources = [];
+  if (fw.sysUrl) {
+    sources.push({
+      kind: 'archive',
+      label: `Direct ${fw.version} SYS PUP (archived official file)`,
+      note: `Historical SYS file; verify its MD5 before use${fw.sysMd5 ? ` (${fw.sysMd5})` : ''}. Do not use REC for a normal update.`,
+      page: fw.sysUrl,
+    });
+  }
   if (latest && compare(fw.version, latest) === 0) {
     sources.push(
       {

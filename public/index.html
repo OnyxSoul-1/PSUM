@@ -36,12 +36,12 @@
   <section id="tab-find" class="tabpane active">
     <div class="card verdict" style="border-left:4px solid var(--good);display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
       <div>
-        <h2 style="margin:0 0 4px">Already jailbroken and eyeing a newer firmware?</h2>
-        <p class="muted" style="margin:0">Read the five-minute honest answer before you burn a one-way door — including “does it wipe my data” and “do I install anything on the PS4”.</p>
+        <h2 style="margin:0 0 4px">On 14.00 and thinking about 14.02?</h2>
+        <p class="muted" style="margin:0">Both versions have a public jailbreak, so moving is optional. Check the one-way door, data-safety notes, and why 14.04 is not the same.</p>
       </div>
       <div class="row tight">
         <a class="btn primary" href="update.html">Show me the simple steps</a>
-        <a class="btn ghost" href="13.52-to-14.00.html">full details</a>
+        <a class="btn ghost" href="14.00-to-14.02.html">should I move?</a>
       </div>
     </div>
     <div class="grid2">
@@ -87,7 +87,7 @@
     <div class="card" style="border-color:#2f4a7a;background:linear-gradient(180deg,#111c33,#0e1424)">
       <h2>Add a PUP you already have <span class="badge ok" style="font-size:11px;vertical-align:middle">best path</span></h2>
       <p class="muted">Already got <code>PS4UPDATE.PUP</code> on a laptop, phone, USB stick or in your Downloads folder? Drop it here instead of
-      fighting MEGA. PSUM hashes it, tells you <b>which firmware it really is</b>, and files it in <code>./downloads</code> ready to deliver.</p>
+      fighting MEGA. PSUM hashes it, matches it to a catalogue entry when available, and files it in <code>./downloads</code> ready to deliver.</p>
 
       <div id="dropzone" class="dropzone">
         <input type="file" id="filePick" accept=".pup,.PUP,.bin" hidden>
@@ -95,14 +95,14 @@
           <div class="dz-emoji">⬆</div>
           <div><b>Drop PS4UPDATE.PUP here</b> <span class="muted">or</span> <button class="btn small" id="pickBtn">choose file</button></div>
           <div class="muted tiny">from this PC · a USB stick plugged in · your phone (open PSUM in the phone browser and pick the file)</div>
-          <div class="muted tiny" style="color:#8fb0ff">The file is hashed right here in your browser first, so even this static preview can tell you whether it is the real PUP.</div>
+          <div class="muted tiny" style="color:#8fb0ff">The file is hashed in your browser and compared with the catalogue's listed MD5; nothing is uploaded.</div>
           <div class="muted tiny">Already copied it onto the USB stick? <a href="check.html"><b>Check the file on the stick →</b></a></div>
         </div>
       </div>
 
       <div class="grid3" style="margin-top:12px">
         <label>Version <span class="muted tiny">(leave empty = read from the hash)</span>
-          <input id="impVer" list="verList" placeholder="e.g. 14.00">
+          <input id="impVer" list="verList" placeholder="e.g. 14.02">
         </label>
         <label>Type
           <select id="impKind">
@@ -125,10 +125,10 @@
         <summary class="muted tiny" style="cursor:pointer">From the terminal / another device</summary>
         <div class="result" style="margin-top:8px">
 <code># this computer, file as-is
-curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.00&kind=sys"</code>
+curl --data-binary @PS4UPDATE.PUP "http://localhost:3000/api/import?version=14.02&kind=sys"</code>
 
 <code># from your phone (same Wi-Fi), any upload app or browser
-http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
+http://&lt;this-pc-ip&gt;:3000/api/import?version=14.02&amp;kind=sys
 </code>
         </div>
       </details>
@@ -207,7 +207,7 @@ http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
 
     <div class="card">
       <h2>The easiest path is not this tab</h2>
-      <p class="muted">If you have a USB stick, skip FTP entirely: <a href="update.html">update.html</a> walks the whole thing in four steps — download in PSUM, copy to <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then Sony's own updater does the install. FTP here is only a shortcut for people without a stick.</p>
+      <p class="muted">If you have a USB stick, skip FTP entirely: <a href="update.html">update.html</a> walks the 14.00 → 14.02 path in five short steps — verify the SYS PUP, copy it to <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then use Sony's USB updater. FTP here is only a shortcut for people without a stick.</p>
     </div>
 
     <div class="card danger">
@@ -215,7 +215,7 @@ http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
       <ol class="steps">
         <li>Be <b>100% sure</b> the PUP is the version you want. PSUM checked the MD5, but the console will only install <b>the same or a newer</b> version, never an older one.</li>
         <li>A system update is <b>not</b> a homebrew package. You cannot install a firmware PUP from GoldHEN's Package Installer — that is for <code>.pkg</code> games/apps. Firmware goes through the console's own System Software Update.</li>
-        <li>The sanctioned path remains <b>USB</b>: <code>PS4/UPDATE/PS4UPDATE.PUP</code> on a FAT32/exFAT stick, then <b>Settings → System Software Update</b>, or Safe Mode → Update System Software. That is the only path Sony's installer is guaranteed to accept.</li>
+        <li>Use a <b>SYS</b> PUP on a FAT32/exFAT USB stick at <code>PS4/UPDATE/PS4UPDATE.PUP</code>, then <b>Settings → System Software Update → Update from USB Storage Device</b>. Never choose Safe Mode <b>Initialize PS4 (Reinstall System Software)</b> — it wipes user data.</li>
         <li>If you're on the firmware you want already: <b>stop here.</b> There is nothing to gain and a brick risk to lose.</li>
         <li>Once it's updated: turn on Update Blocker in GoldHEN, uncheck Automatic Downloads, and keep the console offline unless you need PSN.</li>
       </ol>
@@ -261,12 +261,12 @@ http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
       <div class="card">
         <h2>Sane order of operations</h2>
         <ol class="steps">
-          <li>Write down your firmware. Disconnect from the internet. Turn off Automatic Downloads.</li>
-          <li>Jailbreak with the host tab (GoldHEN).</li>
-          <li>Run <b>Update Blocker</b> from GoldHEN so a surprise PUP download can't appear.</li>
-          <li>Only download/install a new firmware <b>if</b> the release you want is newer, wanted, and has an exploit.</li>
-          <li>Copy PUP → USB → <code>PS4/UPDATE/PS4UPDATE.PUP</code> → Settings → System Software Update.</li>
-          <li>After reboot, re-run the exploit and re-enable the block.</li>
+          <li>Write down your firmware. A PS4 cannot normally downgrade; if your current jailbreak works, staying put is safest.</li>
+          <li>If you ran WebKitty's separate persistent <b>Disable Updates</b> payload, stop and confirm the cleanup method first; this project has not verified its bundled enabler.</li>
+          <li>If updating, use only the intended version's <b>SYS</b> PUP; match its listed MD5 and do not use REC.</li>
+          <li>Copy it to a FAT32/exFAT USB as <code>PS4/UPDATE/PS4UPDATE.PUP</code>.</li>
+          <li>Install through <b>Settings → System Software Update → Update from USB Storage Device</b>. Never choose Safe Mode Initialize/Reinstall.</li>
+          <li>After reboot, run the browser jailbreak again; then turn on GoldHEN's built-in Update Blocker and keep Automatic Downloads off.</li>
         </ol>
       </div>
     </div>
@@ -276,7 +276,7 @@ http://&lt;this-pc-ip&gt;:3000/api/import?version=14.00&amp;kind=sys
         <div><b>PUP</b><span>the system software image. SYS = normal update, REC = recovery/reinstall (bigger, also wipes when used with Initialize).</span></div>
         <div><b>GoldHEN</b><span>homebrew enabler payload: debug settings, package installer, FTP, cheats, update blocker.</span></div>
         <div><b>Tethered</b><span>the exploit must be run again after every full power-off. Rest mode keeps it alive.</span></div>
-        <div><b>Update Blocker</b><span>payload that stops the console from downloading Sony's newest PUP. Your best friend.</span></div>
+        <div><b>GoldHEN Update Blocker</b><span>built-in setting that helps stop update downloads while GoldHEN is running. WebKitty's separate Disable Updates payload is different and may create persistent placeholders.</span></div>
         <div><b>PSN</b><span>do not sign a jailbroken console onto it. Bans are cheap for Sony, expensive for you.</span></div>
       </div>
     </div>

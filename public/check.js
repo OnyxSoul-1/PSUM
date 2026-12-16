@@ -1,15 +1,17 @@
 /* PSUM "check my USB stick" page.
    Hashes the PUP the user picks straight off the stick — in the browser, no upload —
-   and compares it with the real catalogue hash. Works as a plain file too:
+   and compares it with the listed catalogue hash. Works as a plain file too:
    no server, no API, nothing leaves the machine. */
 'use strict';
 
 const $ = (sel) => document.querySelector(sel);
 
-/* Used only if fwdata.js ever fails to load: the two hashes that matter for this page. */
+/* Used only if fwdata.js ever fails to load: the recent hashes/statuses that matter for this page. */
 const FALLBACK = [
-  { version: '14.00', size: 480, sysMd5: '8b844e5e5bb63ed19ef64b8971b400b0', recMd5: 'f6a3206393b32855b8bf533cc5a4d29a' },
-  { version: '13.52', size: 480, sysMd5: '2ce20d9fbb48274ceb369b40412e616c', recMd5: '2d6d6ea6b49239bc932a241ccf6b72b2' },
+  { version: '14.04', size: 480, sysMd5: '926ea9e11965cd77fb7bcdf5581c8301', recMd5: 'ed29d3d1f7242020d799a46e490873d1', jailbreak: false },
+  { version: '14.02', size: 480, sysMd5: '2acc318d7cafb18d7898754c8a97e2da', recMd5: '6abfe48f2d592e10d4977757fa9c87ee', jailbreak: true },
+  { version: '14.00', size: 480, sysMd5: '8b844e5e5bb63ed19ef64b8971b400b0', recMd5: 'f6a3206393b32855b8bf533cc5a4d29a', jailbreak: true },
+  { version: '13.52', size: 480, sysMd5: '2ce20d9fbb48274ceb369b40412e616c', recMd5: '2d6d6ea6b49239bc932a241ccf6b72b2', jailbreak: true },
 ];
 
 function catalogue() {
@@ -166,6 +168,11 @@ async function checkFile(file) {
 
   const hit = catalogueLookup(got.md5);
   const name = nameVerdict(file.name);
+  if (hit && name.state !== 'ok' && (hit.kind === 'rec' || hit.fw.jailbreak !== true)) {
+    name.msg += hit.kind === 'rec'
+      ? ' A correct name would not make a REC image suitable for a normal update.'
+      : ' Renaming cannot make this unsupported firmware safe for homebrew.';
+  }
   setTick('#t2', name.state);
   setTick('#t4', 'dim', '•');
 
@@ -180,43 +187,53 @@ async function checkFile(file) {
   if (hit) {
     const fw = hit.fw;
     const isSys = hit.kind === 'sys';
+    const isPubliclyJailbreakable = fw.jailbreak === true;
 
-    if (isSys) {
-      headline = `✅ This is the real ${esc(fw.version)} SYS PUP — good to install`;
+    if (isSys && isPubliclyJailbreakable) {
+      headline = `✅ MD5 matches the listed ${esc(fw.version)} SYS PUP — supported target`;
       kindClass = 'ok';
       setTick('#t1', 'ok', '✔');
       rows.push(`<div class="verdict" style="margin-top:12px">
-        <b>Every byte is correct.</b> It is the <b>official ${esc(fw.version)} update</b> (not a recovery image), it is complete,
-        and it is the file Sony's updater expects.
-        <br><span class="muted tiny">A matching MD5 is proof of completeness — a half-downloaded file can never hash to this,
-        so there is nothing left to doubt about the file itself.</span>
+        The file's MD5 matches the catalogue's expected <b>${esc(fw.version)} SYS update</b> entry, not the recovery image, and the catalogue lists this version as publicly jailbreakable.
+        <br><span class="muted tiny">This is a match against the listed MD5, not a Sony signature check. The PS4 still cannot install an older version over a newer one.</span>
       </div>`);
-    } else {
-      headline = `⚠ This is the ${esc(fw.version)} <b>REC</b> (recovery) PUP — not the one for a normal update`;
+    } else if (isSys) {
+      const cap = (typeof window !== 'undefined' && window.PSUM_STATIC && window.PSUM_STATIC.kb && window.PSUM_STATIC.kb.jailbreakMax) || '14.02';
+      headline = `⚠ MD5 matches the listed ${esc(fw.version)} SYS PUP — no public jailbreak`;
       kindClass = 'warn';
       setTick('#t1', 'warn', '!');
       rows.push(`<div class="verdict" style="margin-top:12px">
-        The file is genuine and complete, but it is the <b>recovery</b> image for ${esc(fw.version)}, not the normal update.
+        The file matches the catalogue's expected MD5 for ${esc(fw.version)} SYS, but the catalogue does <b>not</b> list a public jailbreak for that version.
+        A private demo is not a public host or a release you can use. The current public ceiling is <b>${esc(cap)}</b>.
+        <br><br>If you want to keep homebrew/GoldHEN, <b>do not install this version</b>. Stay on your current jailbreakable firmware or choose a supported SYS PUP.
+      </div>`);
+    } else {
+      headline = `⚠ MD5 matches the ${esc(fw.version)} <b>REC</b> (recovery) PUP — not for a normal update`;
+      kindClass = 'warn';
+      setTick('#t1', 'warn', '!');
+      rows.push(`<div class="verdict" style="margin-top:12px">
+        The file matches the catalogue's expected MD5 for the <b>recovery</b> image for ${esc(fw.version)}, not the normal update.
         In <b>Settings → System Software Update</b> the console will usually ignore it; REC is what Safe Mode
         <i>Initialize → Reinstall System Software</i> wants — and that one <b>wipes the console</b>. You don't want that.
-        <br><br>Download the <b>SYS</b> ${esc(fw.version)} file instead (md5 <code>${esc(fw.sysMd5)}</code>) and put that on the stick.
+        <br><br>Download the <b>SYS</b> ${esc(fw.version)} file instead (md5 <code>${esc(fw.sysMd5)}</code>).
       </div>`);
     }
   } else {
     setTick('#t1', 'bad', '✖');
-    headline = '❌ This is not a genuine PS4 firmware image — do not put it on the console';
+    headline = '❌ PSUM cannot identify this file from its listed hashes — do not install it yet';
     kindClass = 'bad';
     rows.push(`<div class="verdict" style="margin-top:12px">
-      Its hash is not in the catalogue at all, so it is <b>not</b> any 14.00 or 13.52 PUP (SYS or REC), and not the patch file either.<br>
-      Real possibilities, in the order they actually happen:
+      Its hash does not match a SYS or REC entry in the current catalogue. It may be incomplete, an older version not listed, or the wrong file. Do not install it until identified.<br>
+      Common possibilities:
       <ol class="steps2">
-        <li><b>The download stopped early.</b> Check the size — 14.00 SYS is <b>480 MB / 491,535 KB</b>. Anything smaller (478.1 MB, 431 MB…) is a partial file.</li>
-        <li><b>It is a different version.</b> Older PUP, beta, or a different console's file. The console installs the same-or-newer only, so an old file would be refused anyway.</li>
-        <li><b>It is a “custom firmware” PUP</b> from a video or a forum. Those are modified, Sony's updater rejects them, and the bad ones brick. Delete it.</li>
+        <li><b>The download stopped early.</b> The 14.02 SYS file is about <b>480 MB</b>. A much smaller file is incomplete; a hash mismatch always means stop.</li>
+        <li><b>It is a different version.</b> Older PUP, beta, or a different console's file. The console cannot downgrade to an older version.</li>
+        <li><b>It is a “custom firmware” PUP</b> from a video or a forum. Modified files are rejected by Sony's updater; delete it.</li>
         <li><b>It is not a PUP at all</b> — a zip/rar that still has the same name, or an HTML error page saved with a .PUP name.</li>
       </ol>
     </div>`);
-    rows.push(`<div class="slot bad" style="margin-top:10px"><div class="k">what you should get instead (14.00 SYS)</div><div class="v">8b844e5e5bb63ed19ef64b8971b400b0</div></div>`);
+    const target = catalogue().find((f) => f.version === '14.02' && f.sysMd5);
+    if (target) rows.push(`<div class="slot bad" style="margin-top:10px"><div class="k">14.02 SYS hash to expect</div><div class="v">${esc(target.sysMd5)}</div></div>`);
   }
 
   rows.push(`<div class="verdict" style="margin-top:14px"><b>Name check:</b> ${name.msg}</div>`);
@@ -230,19 +247,21 @@ async function checkFile(file) {
     <div class="pair">
       <div class="slot"><div class="k">folder path it must sit in</div><div class="v">X:\\PS4\\UPDATE\\PS4UPDATE.PUP</div>
         <div class="muted tiny" style="margin-top:6px">X: is your stick's letter — F: in your screenshot. Capitals, straight at the root, nothing in between.</div></div>
-      <div class="slot ${hit && hit.kind === 'sys' && name.state === 'ok' ? 'ok' : ''}"><div class="k">what to do now</div>
+      <div class="slot ${hit && hit.kind === 'sys' && hit.fw.jailbreak === true && name.state === 'ok' ? 'ok' : hit && hit.kind === 'sys' && hit.fw.jailbreak !== true ? 'warn' : ''}"><div class="k">what to do now</div>
         <div style="margin-top:6px;font-size:13.5px">${
-          hit && hit.kind === 'sys' && name.state === 'ok'
+          hit && hit.kind === 'sys' && hit.fw.jailbreak === true && name.state === 'ok'
             ? 'Nothing left to fix on the stick. Eject it, plug it into the PS4, Settings → System Software Update → Update from USB Storage Device.'
-            : hit && hit.kind === 'sys'
+            : hit && hit.kind === 'sys' && hit.fw.jailbreak === true
             ? 'Rename the file to exactly PS4UPDATE.PUP (button below), keep it in PS4\\UPDATE\\, then eject.'
-            : 'Do not install this file. Go back to the PSUM download page, get the 14.00 SYS PUP, and check it here again.'
+            : hit && hit.kind === 'sys'
+            ? 'The MD5 matches a SYS entry, but this version has no public jailbreak. Do not install it if you want to keep homebrew.'
+            : 'Do not install this file. Get the correct 14.02 SYS PUP and check it here again.'
         }</div></div>
     </div>
   `;
 
   // If the name is wrong but the content is right, offer the correctly named copy
-  if (hit && name.state !== 'ok') {
+  if (hit && hit.kind === 'sys' && hit.fw.jailbreak === true && name.state !== 'ok') {
     const a = document.createElement('a');
     a.className = 'btn primary';
     a.style.marginTop = '14px';
@@ -256,7 +275,7 @@ async function checkFile(file) {
     hint.style.marginTop = '8px';
     hint.textContent = 'Save it over the old file in F:\\PS4\\UPDATE\\ (say “yes” to replace), then eject the stick.';
     wrap.appendChild(hint);
-  } else if (hit && hit.kind === 'sys') {
+  } else if (hit && hit.kind === 'sys' && hit.fw.jailbreak === true) {
     const a = document.createElement('a');
     a.className = 'btn ghost';
     a.style.marginTop = '14px';
@@ -271,7 +290,7 @@ async function checkFile(file) {
   out.appendChild(wrap);
 
   toast(
-    kindClass === 'ok' ? 'Genuine PUP — the stick is ready' : kindClass === 'bad' ? 'This file is not a real PUP — do not install it' : 'Real file, but check the type/name',
+    kindClass === 'ok' ? 'Listed supported SYS MD5 match — check the USB path' : kindClass === 'bad' ? 'PSUM cannot identify this file — do not install it yet' : hit && hit.kind === 'sys' && hit.fw.jailbreak !== true ? 'Listed SYS MD5 match, but no public jailbreak for this firmware' : 'Listed file match, but check the type/name',
     kindClass === 'ok' ? 'good' : kindClass === 'bad' ? 'bad' : ''
   );
 }
